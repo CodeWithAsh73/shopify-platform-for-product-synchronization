@@ -16,7 +16,7 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   const app = express();
   const logger = pino({ level: config.LOG_LEVEL });
   app.disable('x-powered-by');
-  app.use(helmet());
+  app.use((helmet as unknown as () => RequestHandler)());
   app.use(cors({ origin: config.FRONTEND_ORIGIN, methods: ['GET','POST','PATCH','DELETE'], allowedHeaders: ['Authorization','Content-Type','Idempotency-Key'] }));
   app.use((req, res, next) => {
     const requestId = randomUUID();
