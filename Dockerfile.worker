@@ -1,0 +1,13 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+RUN npm install --global pnpm@10.34.5
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/config ./packages/config
+COPY packages/queue ./packages/queue
+COPY apps/worker ./apps/worker
+RUN pnpm install --frozen-lockfile --ignore-scripts \
+    && pnpm --filter @relay/config build \
+    && pnpm --filter @relay/queue build \
+    && pnpm --filter @relay/worker build
+USER node
+CMD ["node", "apps/worker/dist/index.js"]

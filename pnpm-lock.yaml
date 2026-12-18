@@ -136,9 +136,6 @@ importers:
       '@relay/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@relay/database':
-        specifier: workspace:*
-        version: link:../../packages/database
       '@relay/queue':
         specifier: workspace:*
         version: link:../../packages/queue

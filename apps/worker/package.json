@@ -12,7 +12,6 @@
   "dependencies": {
     "bullmq": "6.7.15",
     "@relay/config": "workspace:*",
-    "@relay/database": "workspace:*",
     "@relay/queue": "workspace:*",
     "pino": "10.4.0"
   }

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo Worker dependencies are installed inside Docker",
+  "buildCommand": "mkdir -p worker-public && echo 'No HTTP service' > worker-public/404.html",
+  "outputDirectory": "worker-public",
+  "daemons": {
+    "catalog-worker": {
+      "root": ".",
+      "entrypoint": "Dockerfile.worker",
+      "instances": { "iad1": 1 },
+      "resources": { "requests": { "memory": "1Gi" } },
+      "terminationGracePeriodSeconds": 30
+    }
+  }
+}
