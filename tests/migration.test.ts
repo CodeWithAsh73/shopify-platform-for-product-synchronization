@@ -28,6 +28,15 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     );
     expect(catalog.rows).toHaveLength(4);
     expect(catalog.rows.every(row => row.relrowsecurity)).toBe(true);
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261218110000_relay_api/migration.sql', import.meta.url), 'utf8'));
+    await db.exec('SET ROLE relay_api');
+    expect((await db.query('SELECT id FROM products')).rows).toHaveLength(1);
+    await db.exec("UPDATE products SET title = 'Revised', revision = revision + 1");
+    expect((await db.query('SELECT revision FROM products')).rows).toEqual([{ revision: 2 }]);
+    await expect(db.exec('UPDATE products SET organization_id = organization_id')).rejects.toThrow();
+    await expect(db.exec('UPDATE organization_members SET role = role')).rejects.toThrow();
+    await expect(db.exec('DELETE FROM products WHERE false')).rejects.toThrow();
+    await expect(db.exec('SELECT * FROM pg_authid')).rejects.toThrow();
   } finally { await db.close(); }
 }, 30000);
 
