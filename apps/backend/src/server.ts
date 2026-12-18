@@ -1,7 +1,7 @@
 import { loadWorkspaceEnv, readServerConfig } from '@relay/config';
 import { createDatabase } from '@relay/database';
 import pino from 'pino';
-import { createHttpServer } from './app.js';
+import { createHttpServer } from './application.js';
 
 loadWorkspaceEnv();
 const config = readServerConfig();

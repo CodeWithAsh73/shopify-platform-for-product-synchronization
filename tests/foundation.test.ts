@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import type { PrismaClient } from '../packages/database/src/index.js';
 import { readServerConfig } from '../packages/config/src/index.js';
-import { createApp } from '../apps/backend/src/app.js';
+import { createApp } from '../apps/backend/src/application.js';
 import type { RequestHandler } from 'express';
 
 const servers: Server[] = [];

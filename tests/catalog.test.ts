@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { RequestHandler } from 'express';
 import type { PrismaClient } from '../packages/database/src/index.js';
 import { readServerConfig } from '../packages/config/src/index.js';
-import { createApp } from '../apps/backend/src/app.js';
+import { createApp } from '../apps/backend/src/application.js';
 
 it('denies catalog writes to viewers and isolates organization lookups', async () => {
   const userId = '11111111-1111-4111-8111-111111111111';

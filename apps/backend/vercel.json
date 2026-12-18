@@ -1,0 +1,4 @@
+{
+  "framework": "express",
+  "buildCommand": "cd ../.. && pnpm turbo build --filter=@relay/backend"
+}

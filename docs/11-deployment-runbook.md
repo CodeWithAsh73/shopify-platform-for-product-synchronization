@@ -2,7 +2,7 @@
 
 ## Current state
 
-GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The two checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains public Supabase settings and development defaults. Database connection strings are still unset. The Vercel CLI was signed out initially. An accountless temporary frontend deployment succeeded at https://frontend-rust-ten-30.vercel.app and returned HTTP 200. It may expire. The API is not hosted and the temporary frontend uses a same-origin placeholder API path.
+GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The two checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains public Supabase settings and development defaults. Database connection strings are still unset. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. Configure private database and Redis URLs before verifying full readiness. The worker requires persistent hosting.
 
 ## Vercel frontend
 
@@ -14,7 +14,7 @@ GitHub source is pushed. Catalog Relay Dev was created in the PIM organization i
 
 ## API and worker
 
-The Express API and BullMQ worker currently run as persistent Node processes. Host them on an appropriate container or Node service, with managed Redis and an authorized development PostgreSQL connection. The current server entry point is not a Vercel Function. Socket.IO and worker hosting need an explicit deployment design before a full hosted environment can be declared ready.
+The Express HTTP entry point supports Vercel Functions. The standalone server retains Socket.IO support. The BullMQ worker requires persistent Node hosting and managed Redis. Configure an authorized development PostgreSQL connection privately. Socket.IO hosting and worker hosting remain separate tasks.
 
 ## Supabase
 

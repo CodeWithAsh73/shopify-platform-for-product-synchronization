@@ -6,7 +6,7 @@ A multi-tenant product information platform for independent Shopify stores. Post
 
 **Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. A temporary Vercel frontend is deployed. External integration is pending.
 
-**Repository:** [Private GitHub repository](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization)
+**Repository:** [Private GitHub repository](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization)
 
 ## Completed
 
@@ -15,12 +15,12 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Catalog creation, text edits, archiving, initial variants, revision snapshots and transactional outbox records.
 - Local migration validation, typecheck, lint, 14 automated tests and production build.
 - Private GitHub repository and CI configuration.
-- [Temporary Vercel frontend](https://frontend-rust-ten-30.vercel.app) deployed successfully and dashboard returned HTTP 200.
+- [Vercel frontend](https://frontend-738e.vercel.app) and backend projects are connected to the GitHub repository.
 - Supabase Catalog Relay Dev provisioned in Mumbai. Both reviewed migrations applied and RLS and browser-role grants verified.
 
 ## In progress
 
-- Permanent Vercel project setup. Connect the private GitHub repository to the intended Vercel team and configure environment variables.
+- Verify the Vercel API deployment and configure private database and Redis connections.
 - Hosted environment configuration. Public Supabase settings are in the ignored local environment file. Server database connection strings remain to be configured privately.
 - Notion project setup. This page and the task import file are prepared for import. Workspace writes are not yet verified.
 
@@ -35,19 +35,19 @@ A multi-tenant product information platform for independent Shopify stores. Post
 
 ## Documentation
 
-- [Product requirements](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/01-product-requirements.md)
-- [Architecture](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/02-architecture.md)
-- [Database contract](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/03-database.md)
-- [API and integrations](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/04-api-and-integrations.md)
-- [Security and testing](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/05-security-and-testing.md)
-- [Delivery roadmap](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/06-delivery-roadmap.md)
-- [UI reference](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/07-ui-reference.md)
-- [Sources](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/08-sources.md)
-- [Implementation progress](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/09-implementation-progress.md)
-- [Deployment runbook](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/docs/11-deployment-runbook.md)
-- [Implementation prompt](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/blob/main/CODEX_PROMPT.md)
-- [Design images and diagrams](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization/tree/main/assets)
-- [Complete source and migrations](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization)
+- [Product requirements](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/01-product-requirements.md)
+- [Architecture](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/02-architecture.md)
+- [Database contract](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/03-database.md)
+- [API and integrations](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/04-api-and-integrations.md)
+- [Security and testing](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/05-security-and-testing.md)
+- [Delivery roadmap](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/06-delivery-roadmap.md)
+- [UI reference](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/07-ui-reference.md)
+- [Sources](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/08-sources.md)
+- [Implementation progress](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/09-implementation-progress.md)
+- [Deployment runbook](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/docs/11-deployment-runbook.md)
+- [Implementation prompt](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/blob/main/CODEX_PROMPT.md)
+- [Design images and diagrams](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization/tree/main/assets)
+- [Complete source and migrations](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization)
 
 ## Decisions and risks
 
@@ -55,5 +55,5 @@ Keep Shopify writes disabled until an authorized development shop is identified.
 
 ## Next review
 
-Connect Vercel to the intended team and configure the hosted environment. Validate the frontend against the API once it is hosted. Task details are in the accompanying task import file.
+Verify the hosted API, configure private development database and Redis connections, then test sign-in and catalog operations. Task details are in the accompanying task import file.
 
