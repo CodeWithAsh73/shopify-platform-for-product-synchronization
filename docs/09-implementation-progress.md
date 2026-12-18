@@ -14,13 +14,13 @@ The initial catalog supports creation with variants, title and description edits
 
 ## Verification and limitations
 
-The schema is validated locally. Tests exercise JWT verification, tenant denial, catalog authorization, and both migrations in an embedded PostgreSQL instance, including cross-tenant foreign keys and RLS. Run the verification commands in the README after changes.
+The schema is validated locally. Tests exercise JWT verification, tenant denial, catalog authorization, and all three migrations in an embedded PostgreSQL instance, including cross-tenant foreign keys and RLS. Run the verification commands in the README after changes.
 
-Both checked-in migrations were applied to Catalog Relay Dev in Mumbai. The Vercel dashboard and API are deployed from the CodeWithAsh73 repository. The dashboard targets the primary API domain. Liveness, CORS preflight and rejection of anonymous organization access passed. Readiness returns HTTP 503 because the API lacks database and Redis connections. Supabase sign-in, Prisma against a deployed PostgreSQL server, Redis job processing, and real Shopify calls have not been verified. Docker was unavailable on the development host.
+All three checked-in migrations were applied to Catalog Relay Dev in Mumbai. The Vercel dashboard and API are deployed from the CodeWithAsh73 repository. The dashboard targets the primary API domain. Liveness, CORS preflight and rejection of anonymous organization access passed. Readiness returned HTTP 200 for Redis and PostgreSQL. A restricted Prisma read succeeded against the Dev pooler. The Vercel daemon processed a BullMQ health job. User sign-in, authenticated catalog writes and Shopify calls still need integration testing. Docker was unavailable on the development host.
 
 ## Next work
 
-1. Configure restricted runtime connections and reconcile the Prisma history as described in the [deployment runbook](11-deployment-runbook.md). Verify sign-in and tenant-scoped transactions on Dev.
+1. Reconcile the Prisma history as described in the [deployment runbook](11-deployment-runbook.md). Verify sign-in and tenant-scoped transactions on Dev.
 2. Complete store onboarding with encrypted credentials, OAuth state validation, scope verification and a fake Shopify adapter.
 3. Add listing assignments, overrides and variant editing.
 4. Implement the outbox relay, version-aware synchronization, retries and reconciliation.

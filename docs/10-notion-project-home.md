@@ -4,7 +4,7 @@
 
 A multi-tenant product information platform for independent Shopify stores. PostgreSQL owns the central catalog and regional overrides. Store synchronization is planned as asynchronous, version-aware delivery.
 
-**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. The dashboard and Express API are deployed on Vercel. Catalog access is pending database setup.
+**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. The dashboard and Express API are deployed on Vercel. PostgreSQL and Redis are connected. A Vercel daemon processes health jobs.
 
 **Repository:** [Public GitHub repository](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization)
 
@@ -16,21 +16,22 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Local migration validation, typecheck, lint, 7 automated tests and production build.
 - Public GitHub repository and CI configuration.
 - [Vercel frontend](https://frontend-738e.vercel.app) and [Express API](https://backend-orpin-omega-76.vercel.app/health/live) deploy automatically from GitHub. Browser preflight and unauthenticated access checks passed.
-- Supabase Catalog Relay Dev provisioned in Mumbai. Both reviewed migrations applied and RLS and browser-role grants verified.
+- Supabase Catalog Relay Dev provisioned in Mumbai. All three migrations applied and RLS and browser-role grants verified.
+
+- The API passed readiness with PostgreSQL and Redis. The worker processed a health job.
 
 ## In progress
 
-- Configure restricted database and Redis connections on the API. Readiness currently returns HTTP 503.
+- Verify signed-in catalog operations and reconcile Prisma migration history.
 - Notion project setup. This page and the task import file are prepared for import. Workspace writes are not yet verified.
 
 ## Future work
 
-- Verify hosted authentication and tenant-isolated transactions after configuring server connections. Reconcile Prisma migration history before using Prisma migration deployment.
 - Implement Shopify onboarding with encrypted credentials, OAuth state validation and fake transport tests.
 - Add regional listing assignments, overrides and variant editing.
 - Dispatch outbox events, implement synchronization, retries and reconciliation.
 - Add regional pricing and localization with approvals.
-- Deploy the BullMQ worker on persistent Node hosting with Redis, then verify job processing.
+- Review the Hobby daemon quota before relying on continuous processing.
 
 ## Documentation
 
@@ -50,9 +51,9 @@ A multi-tenant product information platform for independent Shopify stores. Post
 
 ## Decisions and risks
 
-Keep Shopify writes disabled until an authorized development shop is identified. BullMQ workers require persistent hosting and Redis.
+Keep Shopify writes disabled until an authorized development shop is identified. The Vercel Hobby quota cannot support a full month of continuous worker uptime.
 
 ## Next review
 
-Configure private development database and Redis connections, then test sign-in and catalog operations. Task details are in the accompanying task import file.
+Test sign-in and catalog operations against the development project. Task details are in the accompanying task import file.
 
