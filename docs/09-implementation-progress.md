@@ -16,15 +16,22 @@ The initial catalog supports creation with variants, title and description edits
 
 The schema is validated locally. Tests exercise JWT verification, tenant denial, catalog authorization, and all three migrations in an embedded PostgreSQL instance, including cross-tenant foreign keys and RLS. Run the verification commands in the README after changes.
 
-All three checked-in migrations were applied to Catalog Relay Dev in Mumbai. The Vercel dashboard and API are deployed from the CodeWithAsh73 repository. The dashboard targets the primary API domain. Liveness, CORS preflight and rejection of anonymous organization access passed. Readiness returned HTTP 200 for Redis and PostgreSQL. A restricted Prisma read succeeded against the Dev pooler. The Vercel daemon processed a BullMQ health job. User sign-in, authenticated catalog writes and Shopify calls still need integration testing. Docker was unavailable on the development host.
+All three checked-in migrations were applied to Catalog Relay Dev in Mumbai. The Vercel dashboard and API are deployed from the CodeWithAsh73 repository. The dashboard targets the primary API domain. Liveness, CORS preflight and rejection of anonymous organization access passed. Readiness returned HTTP 200 for Redis and PostgreSQL. A restricted Prisma read succeeded against the Dev pooler. The Vercel daemon processed a BullMQ health job. The hosted sign-in and catalog checks below passed. Shopify calls remain untested. Docker was unavailable on the development host.
+
+## Hosted Dev verification, 2026-12-18
+
+Three temporary, confirmed Auth accounts signed in through the deployed dashboard. An owner session survived reload. The two owners created separate workspaces. The first created, edited and archived a product. PostgreSQL contained one variant, three matching snapshots, three product audit entries and three pending outbox events. Replaying creation returned the same product. A stale edit returned 409.
+
+Cross-tenant reads and edits returned 404, including an edit addressed through the second tenant's own workspace. A test-only viewer membership was provisioned with an audit record because the application has no invitation workflow yet. The viewer could read, saw no editing controls and received 403 on edit and archive. All three users signed out and the temporary Auth accounts were removed. The two Dev workspaces, memberships and archived product remain. Exclude these QA fixtures from any future live relay. Email delivery, invitations and Shopify delivery were outside this test.
+
+All three Prisma migration checksums match the checked-in files. See the [deployment runbook](11-deployment-runbook.md) for the restricted history connection.
 
 ## Next work
 
-1. Reconcile the Prisma history as described in the [deployment runbook](11-deployment-runbook.md). Verify sign-in and tenant-scoped transactions on Dev.
-2. Complete store onboarding with encrypted credentials, OAuth state validation, scope verification and a fake Shopify adapter.
-3. Add listing assignments, overrides and variant editing.
-4. Implement the outbox relay, version-aware synchronization, retries and reconciliation.
-5. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
+1. Complete store onboarding with encrypted credentials, OAuth state validation, scope verification and a fake Shopify adapter.
+2. Add listing assignments, overrides and variant editing.
+3. Implement the outbox relay, version-aware synchronization, retries and reconciliation.
+4. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
 
 Keep live Shopify writes disabled until a specific development store is explicitly authorized.
 

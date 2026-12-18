@@ -17,13 +17,9 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Public GitHub repository and CI configuration.
 - [Vercel frontend](https://frontend-738e.vercel.app) and [Express API](https://backend-orpin-omega-76.vercel.app/health/live) deploy automatically from GitHub. Browser preflight and unauthenticated access checks passed.
 - Supabase Catalog Relay Dev provisioned in Mumbai. All three migrations applied and RLS and browser-role grants verified.
-
 - The API passed readiness with PostgreSQL and Redis. The worker processed a health job.
-
-## In progress
-
-- Verify signed-in catalog operations and reconcile Prisma migration history.
-- Notion project setup. This page and the task import file are prepared for import. Workspace writes are not yet verified.
+- Hosted sign-in, role checks, cross-tenant isolation and all three catalog revisions verified. Prisma history reconciled.
+- Private Notion project home, tracker and document library verified.
 
 ## Future work
 
@@ -55,5 +51,5 @@ Keep Shopify writes disabled until an authorized development shop is identified.
 
 ## Next review
 
-Test sign-in and catalog operations against the development project. Task details are in the accompanying task import file.
+Review Shopify onboarding and fake transport coverage before connecting any store. Task details are in the accompanying task import file.
 

@@ -2,7 +2,7 @@
 
 ## Current state
 
-GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The three checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains public Supabase settings and development defaults. Database credentials stay in the hosted environment. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. The API passed readiness with both dependencies. The worker runs as a separate Vercel daemon.
+GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The three checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains the restricted runtime and Prisma history connections. Never copy it to Git, Notion, a frontend bundle or build logs. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. The API passed readiness with both dependencies. The worker runs as a separate Vercel daemon.
 
 ## Vercel deployments
 
@@ -27,11 +27,21 @@ To verify, inspect the daemon with `vercel daemons list --project catalog-relay-
 
 ## Supabase
 
-The development project reference is `krdgyntlvxiqkunluktn`. Supabase records the applied migrations as `20261218074515`, `20261218074523` and `20261218102725`. Prisma uses the repository migration directory names. Once a private direct connection is configured, verify the schema and SQL against the checked-in files, then use Prisma `migrate resolve --applied` for `20261218000000_foundation` and `20261218000100_catalog`, then `20261218110000_relay_api` to reconcile Prisma history before any `migrate deploy`. Do not reapply the SQL. Future migrations must follow the reconciled history.
+Catalog Relay Dev (krdgyntlvxiqkunluktn) has three application migrations. On 2026-12-18 the checked-in SQL and schema were compared with Dev, then Prisma recorded each migration with migrate resolve --applied. All three SHA-256 checksums matched and migrate status reported an up-to-date database. Do not replay these steps.
+
+| Supabase version | Prisma directory |
+| --- | --- |
+| 20261218074515 | 20261218000000_foundation |
+| 20261218074523 | 20261218000100_catalog |
+| 20261218102725 | 20261218110000_relay_api |
+
+The one-time Dev operations in [dev-baseline](../packages/database/operations/dev-baseline) are separate from application migrations. Supabase recorded 01_provision.sql as 20261218110941 and 02_restrict.sql as 20261218110958. After the first resolve, the table owner ran 03_history.sql to enable RLS and revoke browser and runtime grants. The administrator revoked schema creation before the remaining two resolves.
+
+DATABASE_URL uses relay_api on the transaction pooler. DIRECT_URL uses relay_prisma on the session pooler. Both use strict TLS with a local public CA in the ignored .env.certs directory. The history login owns only the Prisma metadata table. It has no application table access or schema creation privilege. Future application DDL requires separate review, authorization and a suitable migration identity. Do not use the history login for db:deploy.
 
 Set the public URL and publishable key in the frontend environment. Never commit credentials or copy server secrets into public variables.
 
 ## Verification
 
-Run `pnpm db:validate`, `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. Check /health/live for HTTP 200 and JSON status ok with redirects disabled. From the dashboard origin, OPTIONS /api/v1/organizations should return 204 with the correct allowed origin and an anonymous GET should return 401. Check /health/ready separately. HTTP 503 means a dependency is missing or unavailable. Once it returns 200, verify sign-in, tenant isolation and a product transaction in the authorized development environment. Keep live Shopify writes disabled.
+Run `pnpm db:validate`, `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. Check /health/live for HTTP 200 and JSON status ok with redirects disabled. From the dashboard origin, OPTIONS /api/v1/organizations should return 204 with the correct allowed origin and an anonymous GET should return 401. Check /health/ready separately. HTTP 503 means a dependency is missing or unavailable. For the verified sign-in, tenant and product checks, see the [verification log](09-implementation-progress.md). Repeat these checks on authorized Dev after authentication or database changes. Keep live Shopify writes disabled.
 
