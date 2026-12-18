@@ -2,7 +2,7 @@
 
 ## Current state
 
-GitHub source is pushed. The local environment file contains development defaults and empty Supabase values. Vercel CLI was signed out when checked. No hosted Supabase project or remote migration was created.
+GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The two checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains public Supabase settings and development defaults. Database connection strings are still unset. Vercel CLI was signed out when checked.
 
 ## Vercel frontend
 
@@ -18,7 +18,7 @@ The Express API and BullMQ worker currently run as persistent Node processes. Ho
 
 ## Supabase
 
-Choose an authorized development organization and region, review the quoted cost, then create the project. Inspect its identity, schema and migration history read-only. Review the checked-in SQL and provision appropriate database access. Apply migrations only to the identified development database with authorization.
+The development project reference is `krdgyntlvxiqkunluktn`. Supabase records the applied migrations as `20261218074515` and `20261218074523`. Prisma uses the repository migration directory names. Once a private direct connection is configured, verify the schema and SQL against the checked-in files, then use Prisma `migrate resolve --applied` for `20261218000000_foundation` and `20261218000100_catalog` to reconcile Prisma history before any `migrate deploy`. Do not reapply the SQL. Future migrations must follow the reconciled history.
 
 Set server-only database URLs in the API and worker environment. Set the public URL and publishable key in the frontend environment. Never commit credentials or copy server secrets into public variables.
 

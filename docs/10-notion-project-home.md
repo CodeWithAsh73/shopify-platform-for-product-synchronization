@@ -4,7 +4,7 @@
 
 A multi-tenant product information platform for independent Shopify stores. PostgreSQL owns the central catalog and regional overrides. Store synchronization is planned as asynchronous, version-aware delivery.
 
-**Stage:** Foundation and initial catalog implemented locally. Deployment and external integration are pending.
+**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. Application deployment and external integration are pending.
 
 **Repository:** [Private GitHub repository](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization)
 
@@ -15,16 +15,17 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Catalog creation, text edits, archiving, initial variants, revision snapshots and transactional outbox records.
 - Local migration validation, typecheck, lint, seven automated tests and production build.
 - Private GitHub repository and CI configuration.
+- Supabase Catalog Relay Dev provisioned in Mumbai. Both reviewed migrations applied and RLS and browser-role grants verified.
 
 ## In progress
 
 - Vercel deployment setup. The CLI is signed out and no deployment is verified.
-- Supabase environment setup. The PIM organization is visible with no projects; project creation requires organization selection and cost review.
+- Hosted environment configuration. Public Supabase settings are in the ignored local environment file. Server database connection strings remain to be configured privately.
 - Notion project setup. This page and the task import file are prepared for import. Workspace writes are not yet verified.
 
 ## Future work
 
-- Configure and verify a development Supabase project, database roles, migrations and authentication.
+- Verify hosted authentication and tenant-isolated transactions after configuring server connections. Reconcile Prisma migration history before using Prisma migration deployment.
 - Implement Shopify onboarding with encrypted credentials, OAuth state validation and fake transport tests.
 - Add regional listing assignments, overrides and variant editing.
 - Dispatch outbox events, implement synchronization, retries and reconciliation.
@@ -49,9 +50,9 @@ A multi-tenant product information platform for independent Shopify stores. Post
 
 ## Decisions and risks
 
-Keep Shopify writes disabled until an authorized development shop is identified. Review migrations against the identified development database before applying them. The Vercel frontend needs a reachable API. BullMQ workers require persistent hosting and Redis.
+Keep Shopify writes disabled until an authorized development shop is identified. The Vercel frontend needs a reachable API. BullMQ workers require persistent hosting and Redis.
 
 ## Next review
 
-Confirm the Supabase organization and cost, authenticate Vercel, then validate the deployed frontend against the API. Task details are in the accompanying task import file.
+Authenticate Vercel, configure the hosted environment and validate the frontend against the API. Task details are in the accompanying task import file.
 
