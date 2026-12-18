@@ -31,7 +31,7 @@ Supabase email confirmation and redirect URLs must be configured for the fronten
 
 ## Verification
 
-Run `pnpm db:validate`, `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. Tests include JWT validation, tenant access checks and migration execution in embedded PostgreSQL. Database deployment and real Supabase or Shopify integration require a separately configured development environment.
+Run `pnpm db:validate`, then `pnpm db:generate` on a fresh checkout or after a schema change. Follow with `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. Tests include JWT validation, tenant access checks and migration execution in embedded PostgreSQL. Database deployment and real Supabase or Shopify integration require a separately configured development environment.
 
 ## Layout
 

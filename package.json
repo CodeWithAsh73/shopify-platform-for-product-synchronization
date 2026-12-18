@@ -11,7 +11,7 @@
     "build": "turbo build",
     "typecheck": "turbo typecheck",
     "lint": "eslint .",
-    "test": "turbo build --filter=@relay/backend... && vitest run",
+    "test": "turbo build --filter=@relay/backend... && vitest run --exclude \"artifacts/**\"",
     "format": "prettier --write .",
     "db:generate": "pnpm --filter @relay/database generate",
     "db:validate": "pnpm --filter @relay/database validate",

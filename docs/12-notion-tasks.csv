@@ -1,7 +1,7 @@
 Name,Status,Description
 "Build application foundation","Done","Next.js, Express, worker, shared packages and CI build successfully. See docs/09-implementation-progress.md."
 "Implement initial tenant access","Done","JWT verification, workspace creation and membership-scoped access are implemented and unit tested. Live sign-in remains unverified."
-"Implement initial catalog","Done","Create, edit and archive with revision checks and transactional outbox. 14 automated tests pass across the suite."
+"Implement initial catalog","Done","Create, edit and archive with revision checks and transactional outbox. 7 automated tests pass across the suite."
 "Push GitHub repository","Done","CodeWithAsh73 hosts the public source and documentation on main."
 "Deploy dashboard and Express API","Done","Verified primary API domain, deployed frontend configuration, liveness, CORS and anonymous request rejection."
 "Provision development Supabase","Done","Catalog Relay Dev created in Mumbai in PIM. Both reviewed migrations applied. RLS and browser-role SELECT grants verified."

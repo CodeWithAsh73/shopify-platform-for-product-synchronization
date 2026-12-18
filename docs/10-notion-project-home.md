@@ -13,7 +13,7 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Next.js dashboard, Express API, separate BullMQ worker and pnpm/Turborepo workspace.
 - Supabase JWT verification, organization creation and tenant-scoped catalog access.
 - Catalog creation, text edits, archiving, initial variants, revision snapshots and transactional outbox records.
-- Local migration validation, typecheck, lint, 14 automated tests and production build.
+- Local migration validation, typecheck, lint, 7 automated tests and production build.
 - Public GitHub repository and CI configuration.
 - [Vercel frontend](https://frontend-738e.vercel.app) and [Express API](https://backend-orpin-omega-76.vercel.app/health/live) deploy automatically from GitHub. Browser preflight and unauthenticated access checks passed.
 - Supabase Catalog Relay Dev provisioned in Mumbai. Both reviewed migrations applied and RLS and browser-role grants verified.
