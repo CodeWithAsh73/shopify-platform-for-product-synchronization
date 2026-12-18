@@ -2,11 +2,11 @@
 
 ## Current state
 
-GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The two checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains public Supabase settings and development defaults. Database connection strings are still unset. Vercel CLI was signed out when checked.
+GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The two checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains public Supabase settings and development defaults. Database connection strings are still unset. The Vercel CLI was signed out initially. An accountless temporary frontend deployment succeeded at https://frontend-rust-ten-30.vercel.app and returned HTTP 200. It may expire. The API is not hosted and the temporary frontend uses a same-origin placeholder API path.
 
 ## Vercel frontend
 
-1. Sign in to Vercel and import the private GitHub repository.
+1. Sign in to the intended Vercel team and import the private GitHub repository for a durable deployment. The temporary URL is a frontend demonstration and is not linked to the repository.
 2. Select `apps/frontend` as the root directory, Next.js as the framework and Node.js 24.x.
 3. Keep pnpm workspace installation enabled. Build with the frontend's `next build` script.
 4. Configure the public Supabase URL, publishable key and HTTPS API base URL for the chosen environment. Public variables are embedded at build time.

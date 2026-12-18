@@ -1,9 +1,9 @@
 Name,Status,Description
 "Build application foundation","Done","Next.js, Express, worker, shared packages and CI build successfully. See docs/09-implementation-progress.md."
 "Implement initial tenant access","Done","JWT verification, workspace creation and membership-scoped access are implemented and unit tested. Live sign-in remains unverified."
-"Implement initial catalog","Done","Create, edit and archive with revision checks and transactional outbox. Seven automated tests pass across the suite."
+"Implement initial catalog","Done","Create, edit and archive with revision checks and transactional outbox. 14 automated tests pass across the suite."
 "Push private GitHub repository","Done","Source and documentation pushed to main at commit ab61c7e."
-"Configure Vercel frontend deployment","In progress","Authenticate Vercel, select apps/frontend and Node 24, configure public environment values, deploy and verify preview."
+"Configure Vercel frontend deployment","In progress","Temporary frontend deployed and HTTP 200 verified at https://frontend-rust-ten-30.vercel.app. Import GitHub into the intended Vercel team for durable deployments and configure the hosted API."
 "Provision development Supabase","Done","Catalog Relay Dev created in Mumbai in PIM. Both reviewed migrations applied. RLS and browser-role SELECT grants verified."
 "Set up Notion project workspace","In progress","Create project home, import tasks and docs, attach design assets and verify links."
 "Verify hosted authentication and database","Future","Configure private server connections, reconcile Prisma history, and verify sign-in and tenant-isolated transactions."

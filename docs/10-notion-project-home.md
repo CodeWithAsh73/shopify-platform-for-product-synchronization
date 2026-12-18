@@ -4,7 +4,7 @@
 
 A multi-tenant product information platform for independent Shopify stores. PostgreSQL owns the central catalog and regional overrides. Store synchronization is planned as asynchronous, version-aware delivery.
 
-**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. Application deployment and external integration are pending.
+**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. A temporary Vercel frontend is deployed. External integration is pending.
 
 **Repository:** [Private GitHub repository](https://github.com/robinkamboj1600/shopify-platform-for-product-synchronization)
 
@@ -13,13 +13,14 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Next.js dashboard, Express API, separate BullMQ worker and pnpm/Turborepo workspace.
 - Supabase JWT verification, organization creation and tenant-scoped catalog access.
 - Catalog creation, text edits, archiving, initial variants, revision snapshots and transactional outbox records.
-- Local migration validation, typecheck, lint, seven automated tests and production build.
+- Local migration validation, typecheck, lint, 14 automated tests and production build.
 - Private GitHub repository and CI configuration.
+- [Temporary Vercel frontend](https://frontend-rust-ten-30.vercel.app) deployed successfully and dashboard returned HTTP 200.
 - Supabase Catalog Relay Dev provisioned in Mumbai. Both reviewed migrations applied and RLS and browser-role grants verified.
 
 ## In progress
 
-- Vercel deployment setup. The CLI is signed out and no deployment is verified.
+- Permanent Vercel project setup. Connect the private GitHub repository to the intended Vercel team and configure environment variables.
 - Hosted environment configuration. Public Supabase settings are in the ignored local environment file. Server database connection strings remain to be configured privately.
 - Notion project setup. This page and the task import file are prepared for import. Workspace writes are not yet verified.
 
@@ -54,5 +55,5 @@ Keep Shopify writes disabled until an authorized development shop is identified.
 
 ## Next review
 
-Authenticate Vercel, configure the hosted environment and validate the frontend against the API. Task details are in the accompanying task import file.
+Connect Vercel to the intended team and configure the hosted environment. Validate the frontend against the API once it is hosted. Task details are in the accompanying task import file.
 
