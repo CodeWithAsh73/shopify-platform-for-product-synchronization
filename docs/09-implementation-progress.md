@@ -24,14 +24,17 @@ Three temporary, confirmed Auth accounts signed in through the deployed dashboar
 
 Cross-tenant reads and edits returned 404, including an edit addressed through the second tenant's own workspace. A test-only viewer membership was provisioned with an audit record because the application has no invitation workflow yet. The viewer could read, saw no editing controls and received 403 on edit and archive. All three users signed out and the temporary Auth accounts were removed. The two Dev workspaces, memberships and archived product remain. Exclude these QA fixtures from any future live relay. Email delivery, invitations and Shopify delivery were outside this test.
 
-All three Prisma migration checksums match the checked-in files. See the [deployment runbook](11-deployment-runbook.md) for the restricted history connection.
+The original three Prisma migration checksums match the checked-in files. See the [deployment runbook](11-deployment-runbook.md) for the restricted history connection.
+
+## Shopify onboarding
+
+The [Stores workflow](13-shopify-connections.md) includes mock authorization, encrypted grants, eligibility controls, scheduled renewal and reconnect handling. The fourth application migration was applied on Dev and reconciled. No live Shopify store was used.
 
 ## Next work
 
-1. Complete store onboarding with encrypted credentials, OAuth state validation, scope verification and a fake Shopify adapter.
-2. Add listing assignments, overrides and variant editing.
-3. Implement the outbox relay, version-aware synchronization, retries and reconciliation.
-4. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
+1. Add listing assignments, overrides and variant editing.
+2. Implement the outbox relay, version-aware synchronization, retries and reconciliation.
+3. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
 
 Keep live Shopify writes disabled until a specific development store is explicitly authorized.
 

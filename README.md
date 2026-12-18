@@ -6,7 +6,7 @@ A multi-tenant Shopify product information platform. PostgreSQL owns the central
 
 The foundation includes a Next.js dashboard, Express API, separate BullMQ worker, Prisma schema and migrations, Supabase session verification, organization creation and switching, and a first catalog workflow. Products support initial variants, title and description edits, archival, revision checks and transactional outbox events.
 
-Shopify onboarding, listing overrides, outbox dispatch, synchronization, pricing and localization remain to be implemented. The worker currently handles health jobs only. No live Shopify integration is enabled.
+The Stores screen supports simulated onboarding, expiring OAuth, eligible legacy tokens and connection checks. The worker handles renewal checks and health jobs. See [Shopify store connections](docs/13-shopify-connections.md). Listing overrides, outbox dispatch, synchronization, pricing and localization remain planned. Live Shopify writes are disabled.
 
 ## Requirements
 

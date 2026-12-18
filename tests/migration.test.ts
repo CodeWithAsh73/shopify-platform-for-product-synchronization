@@ -29,7 +29,23 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     expect(catalog.rows).toHaveLength(4);
     expect(catalog.rows.every(row => row.relrowsecurity)).toBe(true);
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261218110000_relay_api/migration.sql', import.meta.url), 'utf8'));
+    await db.exec('CREATE ROLE anon; CREATE ROLE authenticated;');
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261218120000_store_connections/migration.sql', import.meta.url), 'utf8'));
+    const locked = await db.query(`SELECT relname FROM pg_class WHERE relname IN
+      ('stores','store_credentials','store_oauth_attempts') AND relrowsecurity
+      AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')`);
+    expect(locked.rows).toHaveLength(3);
     await db.exec('SET ROLE relay_api');
+    await db.exec(`INSERT INTO stores (id,organization_id,domain,simulation,shop_gid,name,currency,mode,status,scopes,verified_at)
+      VALUES ('99999999-9999-4999-8999-999999999999','22222222-2222-4222-8222-222222222222',
+      'sample.myshopify.com',true,'gid://shopify/Shop/1','Demo','USD','oauth','connected','{write_products}',now())`);
+    await expect(db.exec(`INSERT INTO store_credentials (store_id,organization_id)
+      VALUES ('99999999-9999-4999-8999-999999999999','55555555-5555-4555-8555-555555555555')`)).rejects.toThrow();
+    await db.exec(`INSERT INTO store_credentials (store_id,organization_id)
+      VALUES ('99999999-9999-4999-8999-999999999999','22222222-2222-4222-8222-222222222222')`);
+    await expect(db.exec('UPDATE stores SET domain = domain')).rejects.toThrow();
+    await expect(db.exec('DELETE FROM store_credentials WHERE false')).rejects.toThrow();
     expect((await db.query('SELECT id FROM products')).rows).toHaveLength(1);
     await db.exec("UPDATE products SET title = 'Revised', revision = revision + 1");
     expect((await db.query('SELECT revision FROM products')).rows).toEqual([{ revision: 2 }]);

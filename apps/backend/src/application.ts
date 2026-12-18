@@ -11,6 +11,7 @@ import type { PrismaClient } from '@relay/database';
 import { createAuthenticator } from './auth.js';
 import { organizationsRouter } from './organizations.js';
 import { CatalogError, catalogRouter } from './catalog.js';
+import { storeRoutes } from './shopify/routes.js';
 
 export function createApp(config: ServerConfig, db: PrismaClient, authenticate: RequestHandler = createAuthenticator(config)): Express {
   const app = express();
@@ -44,6 +45,10 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
     if (!config.DATABASE_URL) { res.status(503).json({ code: 'DATABASE_UNCONFIGURED', message: 'Database is not configured.' }); return; }
     next();
   };
+  const stores = storeRoutes(db, config);
+  app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
+  app.get('/api/v1/shopify/oauth/callback', requireDatabase, stores.callback);
+  app.use('/api/v1/organizations/:id/stores', authenticate, requireDatabase, stores.router);
   app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db));
   app.use('/api/v1/organizations', authenticate, requireDatabase, organizationsRouter(db));
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {

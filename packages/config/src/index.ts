@@ -23,6 +23,17 @@ const serverSchema = z.object({
   SUPABASE_JWT_AUDIENCE: z.string().default('authenticated'),
   LIVE_SHOPIFY_WRITES: z.enum(['false', 'true']).default('false'),
   SHOPIFY_TRANSPORT: z.enum(['mock', 'live']).default('mock'),
+  SHOPIFY_CREDENTIAL_KEY: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  SHOPIFY_CLIENT_ID: z.string().min(1).optional(),
+  SHOPIFY_CLIENT_SECRET: z.string().min(1).optional(),
+  SHOPIFY_CALLBACK_URL: z.string().url().optional(),
+  SHOPIFY_OWNED_DOMAIN: z.string().optional(),
+  SHOPIFY_OWNED_ORG: z.string().uuid().optional(),
+  SHOPIFY_LEGACY_ORG: z.string().uuid().optional(),
+  SHOPIFY_LEGACY_DOMAIN: z.string().optional(),
+  SHOPIFY_REFRESH_SECRET: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  SHOPIFY_REFRESH_ORIGIN: z.string().url().optional(),
+  SHOPIFY_API_VERSION: z.string().regex(/^20\d{2}-(01|04|07|10)$/).default('2026-10'),
   LOG_LEVEL: z.enum(['fatal','error','warn','info','debug','trace','silent']).default('info'),
 });
 

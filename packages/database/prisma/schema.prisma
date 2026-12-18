@@ -25,6 +25,7 @@ model Organization {
   auditLogs    AuditLog[]
   products     Product[]
   outboxEvents OutboxEvent[]
+  stores       Store[]
   @@map("organizations")
 }
 
@@ -35,6 +36,7 @@ model OrganizationMember {
   role           MemberRole
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   organization   Organization @relation(fields: [organizationId], references: [id])
+  attempts       StoreOAuthAttempt[]
   @@unique([organizationId, userId])
   @@index([userId])
   @@map("organization_members")
@@ -113,5 +115,54 @@ model OutboxEvent {
   @@index([state, availableAt])
   @@index([organizationId, aggregateId])
   @@map("outbox_events")
+}
+
+model Store {
+  id             String @id @default(uuid()) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  domain         String
+  simulation     Boolean
+  shopGid        String @map("shop_gid")
+  name           String
+  currency       String @db.VarChar(3)
+  mode           String
+  status         String
+  scopes         String[]
+  verifiedAt     DateTime @map("verified_at") @db.Timestamptz(6)
+  revision       Int @default(1)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  credentials    StoreCredential[]
+  @@unique([organizationId, id])
+  @@unique([organizationId, domain, simulation])
+  @@map("stores")
+}
+
+model StoreCredential {
+  storeId        String @id @map("store_id") @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  envelope       String?
+  keyVersion     Int @default(1) @map("key_version")
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(6)
+  refreshUntil   DateTime? @map("refresh_until") @db.Timestamptz(6)
+  leaseUntil     DateTime? @map("lease_until") @db.Timestamptz(6)
+  revision       Int @default(1)
+  store          Store @relation(fields: [organizationId, storeId], references: [organizationId, id])
+  @@map("store_credentials")
+}
+
+model StoreOAuthAttempt {
+  stateHash        String @id @map("state_hash")
+  organizationId   String @map("organization_id") @db.Uuid
+  userId           String @map("user_id") @db.Uuid
+  domain           String
+  simulation       Boolean
+  expectedRevision Int @map("expected_revision")
+  expiresAt        DateTime @map("expires_at") @db.Timestamptz(6)
+  sealedCode       String? @map("sealed_code")
+  consumed         Boolean @default(false)
+  member           OrganizationMember @relation(fields: [organizationId, userId], references: [organizationId, userId])
+  @@index([expiresAt], map: "store_oauth_attempts_expires")
+  @@index([organizationId, userId], map: "store_oauth_attempts_member")
+  @@map("store_oauth_attempts")
 }
 

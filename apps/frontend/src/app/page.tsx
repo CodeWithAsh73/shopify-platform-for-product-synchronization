@@ -5,10 +5,10 @@ import { Activity, ArrowRight, Boxes, Building2, ChevronDown, CircleHelp, Circle
 import type { Session } from '@supabase/supabase-js';
 import { api, apiBase, supabase, type Organization } from '../lib/auth';
 import { Catalog } from '../components/catalog';
+import { Stores, useStores } from '../components/stores';
 
-type View = 'overview' | 'workspace' | 'catalog';
+type View = 'overview' | 'workspace' | 'catalog' | 'stores';
 const planned = [
-  { icon: Store, label: 'Stores', detail: 'Shopify connections' },
   { icon: Layers3, label: 'Regional listings', detail: 'Localized content and prices' },
   { icon: Activity, label: 'Synchronization', detail: 'Store jobs and activity' },
 ];
@@ -36,6 +36,28 @@ export default function Home() {
   });
   const organizations = orgs.data?.organizations ?? [];
   const current = organizations.find(o => o.id === selected) ?? organizations[0];
+  const connections = useStores(current?.id, session?.user.id);
+  const [storeNotice, setStoreNotice] = useState('');
+  useEffect(() => {
+    if (!session || !orgs.isSuccess) return;
+    const state = /^#shopify=([a-f0-9]{64})$/.exec(location.hash)?.[1];
+    if (!state) return;
+    history.replaceState(null, '', location.pathname);
+    const org = sessionStorage.getItem('shopify:' + state);
+    sessionStorage.removeItem('shopify:' + state);
+    if (!org || !orgs.data.organizations.some(o => o.id === org)) {
+      setStoreNotice('Authorization could not be matched to this workspace. Start again.');
+      setView('stores');
+      return;
+    }
+    setSelected(org);
+    void api('/organizations/' + org + '/stores/connect/complete', { method:'POST', body:JSON.stringify({state}) })
+      .then(() => {
+        setStoreNotice('Shopify authorization verified. Publishing remains off.');
+        return queryClient.invalidateQueries({ queryKey: ['stores', session.user.id, org] });
+      }).catch(() => setStoreNotice('Authorization failed. Start again.'))
+      .finally(() => setView('stores'));
+  }, [session, orgs.isSuccess, orgs.data, queryClient]);
   const detail = useQuery({
     queryKey: ['organization', session?.user.id, current?.id],
     queryFn: () => api<{ organization: Organization }>('/organizations/' + current!.id),
@@ -70,13 +92,14 @@ export default function Home() {
       <nav aria-label="Main navigation">
         <button className={'nav-item ' + (view === 'overview' ? 'active' : '')} onClick={() => setView('overview')}><LayoutDashboard size={19}/> Overview</button>
         <button className={'nav-item ' + (view === 'catalog' ? 'active' : '')} onClick={() => setView('catalog')}><Package size={19}/> Catalog</button>
+        <button className={'nav-item ' + (view === 'stores' ? 'active' : '')} onClick={() => {setStoreNotice('');setView('stores')}}><Store size={19}/> Stores</button>
         {planned.map(({ icon: Icon, label }) => <div className="nav-item planned" key={label}><Icon size={19}/>{label}<span className="soon-dot"/></div>)}
         <button className={'nav-item ' + (view === 'workspace' ? 'active' : '')} onClick={() => setView('workspace')}><Settings2 size={19}/> Workspace settings</button>
       </nav>
       <div className="side-footer"><span className="footer-icon"><ShieldCheck size={19}/></span><div>Tenant isolation<small>Workspace security</small></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{view === 'overview' ? 'Overview' : view === 'catalog' ? 'Catalog' : 'Settings'}</strong></div>
+      <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{view === 'overview' ? 'Overview' : view === 'catalog' ? 'Catalog' : view === 'stores' ? 'Stores' : 'Settings'}</strong></div>
         <div className="top-actions"><span className={'connection ' + (health.isSuccess ? 'online' : '')}><i/>{health.isSuccess ? 'API online' : health.isPending ? 'Checking API' : 'API offline'}</span>
           {session ? <button className="account" onClick={() => void signOut()} title="Sign out"><LogOut size={17}/> Sign out</button>
             : <button className="account" onClick={() => setDialog('auth')}><CircleUserRound size={18}/> Sign in</button>}</div>
@@ -98,9 +121,10 @@ export default function Home() {
               <div className="steps">
                 <Step number="01" title="Create an account" description="Sign in with your platform account." done={!!session}/>
                 <Step number="02" title="Create a workspace" description="Set up your organization and ownership." done={!!current}/>
-                <Step number="03" title="Connect a Shopify store" description="Store onboarding is planned for the next phase."/>
+                <Step number="03" title="Connect a Shopify store" description={connections.data?.simulation ? 'Simulation mode. No live store changes.' : 'Verify store identity and product access.'} done={connections.data?.stores.some(s=>s.status==='connected') ?? false}/>
               </div>
               {authReady && !current && <button className="text-action" onClick={() => setDialog(session ? 'workspace' : 'auth')}>{session ? 'Create workspace' : 'Sign in to continue'} <ArrowRight size={16}/></button>}
+              {current && <button className="text-action" onClick={()=>setView('stores')}>Manage stores <ArrowRight size={16}/></button>}
             </section>
             <section className="panel"><div className="panel-header"><div><div className="section-kicker">PLATFORM</div><h2>Workspace status</h2></div><span className="panel-icon"><Activity size={20}/></span></div>
               <div className="status-list"><Status label="API service" value={health.isSuccess ? 'Online' : health.isPending ? 'Checking' : 'Offline'} good={health.isSuccess}/>
@@ -109,7 +133,7 @@ export default function Home() {
               <div className="notice"><CircleHelp size={18}/><span>{supabase ? 'Workspace access is verified by the API.' : 'Configure Supabase in the root .env to enable sign-in.'}</span></div>
             </section>
           </div>
-        </> : view === 'catalog' ? <Catalog key={current?.id ?? 'none'} organization={current} userId={session?.user.id} onSetup={() => setDialog(session ? 'workspace' : 'auth')}/> : <>
+        </> : view === 'stores' ? <Stores key={current?.id ?? 'none'} organization={current} userId={session?.user.id} notice={storeNotice} onSetup={()=>setDialog(session?'workspace':'auth')}/> : view === 'catalog' ? <Catalog key={current?.id ?? 'none'} organization={current} userId={session?.user.id} onSetup={() => setDialog(session ? 'workspace' : 'auth')}/> : <>
           <div className="page-heading"><div><div className="eyebrow"><span/> WORKSPACE</div><h1>Workspace settings</h1><p>Review the organization selected for this session.</p></div>
             <button className="primary" onClick={() => setDialog(session ? 'workspace' : 'auth')}><Plus size={18}/> Create workspace</button></div>
           <section className="panel settings-panel"><h2>Organization details</h2>

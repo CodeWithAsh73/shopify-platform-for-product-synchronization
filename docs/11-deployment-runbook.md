@@ -2,7 +2,7 @@
 
 ## Current state
 
-GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The three checked-in SQL migrations were applied with user approval through Supabase. All seven application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains the restricted runtime and Prisma history connections. Never copy it to Git, Notion, a frontend bundle or build logs. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. The API passed readiness with both dependencies. The worker runs as a separate Vercel daemon.
+GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The four checked-in SQL migrations were applied with user approval through Supabase. All ten application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains the restricted runtime and Prisma history connections. Never copy it to Git, Notion, a frontend bundle or build logs. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. The API passed readiness with both dependencies. The worker runs as a separate Vercel daemon.
 
 ## Vercel deployments
 
@@ -17,9 +17,9 @@ Set NEXT_PUBLIC_API_BASE_URL to https://backend-orpin-omega-76.vercel.app/api/v1
 
 ## API and worker
 
-The Express HTTP API runs on Vercel. Only the standalone server supports Socket.IO. The backend uses a sensitive DATABASE_URL for the relay_api user through the Mumbai transaction pooler. The runtime role can select and insert on the seven application tables and update selected product columns. Membership and tenant authorization remain in Express. The role has no RLS bypass, administrative access or delete grants. The Supabase migration creates the password in PostgreSQL and stores it in Vault. Keep DIRECT_URL and the migration identity out of runtime deployments.
+The Express HTTP API runs on Vercel. Only the standalone server supports Socket.IO. The backend uses a sensitive DATABASE_URL for the relay_api user through the Mumbai transaction pooler. The runtime role can select and insert on the ten application tables and update selected product and connection columns. Membership and tenant authorization remain in Express. The role has no RLS bypass, administrative access or delete grants. The Supabase migration creates the password in PostgreSQL and stores it in Vault. Keep DIRECT_URL and the migration identity out of runtime deployments.
 
-The Redis Marketplace resource redis-cinereous-book (Free, 30 MB) supplies REDIS_URL to the backend and catalog-relay-worker production environments. The worker uses no database credentials. Its Vercel project uses the repository root, Dockerfile.worker and the root vercel.json. The catalog-worker daemon runs one 1 GiB instance in iad1. The worker has no public HTTP service and only processes platform-health ping jobs.
+The Redis Marketplace resource redis-cinereous-book (Free, 30 MB) supplies REDIS_URL to the backend and catalog-relay-worker production environments. The worker uses no database credentials. It authenticates to the backend for [token renewal](13-shopify-connections.md). Its Vercel project uses the repository root, Dockerfile.worker and the root vercel.json. The catalog-worker daemon runs one 1 GiB instance in iad1. The worker has no public HTTP service and processes platform-health pings alongside its renewal timer.
 
 Vercel Hobby allows 420 GB-hours of provisioned memory and 5 active CPU-hours per team per month. Even an idle 1 GiB worker can exhaust the quota after roughly 17.5 days. Daemons stop when either quota is exhausted. Review [Vercel daemon limits](https://vercel.com/docs/daemons/limits) before relying on full-month availability.
 
@@ -27,13 +27,14 @@ To verify, inspect the daemon with `vercel daemons list --project catalog-relay-
 
 ## Supabase
 
-Catalog Relay Dev (krdgyntlvxiqkunluktn) has three application migrations. On 2026-12-18 the checked-in SQL and schema were compared with Dev, then Prisma recorded each migration with migrate resolve --applied. All three SHA-256 checksums matched and migrate status reported an up-to-date database. Do not replay these steps.
+Catalog Relay Dev (krdgyntlvxiqkunluktn) has four application migrations. On 2026-12-18 the checked-in SQL and schema were compared with Dev, then Prisma recorded each migration with migrate resolve --applied. All four SHA-256 checksums matched and migrate status reported an up-to-date database. Do not replay these steps.
 
 | Supabase version | Prisma directory |
 | --- | --- |
 | 20261218074515 | 20261218000000_foundation |
 | 20261218074523 | 20261218000100_catalog |
 | 20261218102725 | 20261218110000_relay_api |
+| 20261218112224 | 20261218120000_store_connections |
 
 The one-time Dev operations in [dev-baseline](../packages/database/operations/dev-baseline) are separate from application migrations. Supabase recorded 01_provision.sql as 20261218110941 and 02_restrict.sql as 20261218110958. After the first resolve, the table owner ran 03_history.sql to enable RLS and revoke browser and runtime grants. The administrator revoked schema creation before the remaining two resolves.
 
