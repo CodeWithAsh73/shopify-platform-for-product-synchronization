@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_API_BASE_URL"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["DATABASE_URL", "DIRECT_URL", "REDIS_URL", "SUPABASE_URL", "SUPABASE_JWT_AUDIENCE", "FRONTEND_ORIGIN", "PORT", "LOG_LEVEL", "LIVE_SHOPIFY_WRITES", "SHOPIFY_TRANSPORT", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_API_BASE_URL"]
+    },
+    "typecheck": { "dependsOn": ["^build"], "outputs": [] }
+  }
+}

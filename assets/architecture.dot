@@ -1,0 +1,19 @@
+digraph G {
+graph [bgcolor="#F5F7FA",pad=.45,ranksep=.55,nodesep=.35,labelloc=t,label="SYSTEM ARCHITECTURE",fontname="DejaVu Sans Bold",fontsize=24];
+node [shape=box,style="rounded,filled",fillcolor=white,color="#B6C9D0",fontname="DejaVu Sans",fontsize=13,margin=".22,.16"];
+edge [color="#718994",fontname="DejaVu Sans",fontsize=10,arrowsize=.8];
+merchant [label="Merchant / staff"];
+web [label="Next.js frontend\nDashboard · Catalog · Regional listings"];
+api [label="Express REST API + Socket.IO\nAuth · Catalog · Store services"];
+auth [label="Supabase Auth",fillcolor="#E9F5F1"];
+db [label="PostgreSQL / Supabase\nAUTHORITATIVE CATALOG + OUTBOX",fillcolor="#087F7B",fontcolor=white,color="#087F7B",penwidth=2];
+relay [label="Outbox dispatcher"];
+redis [label="Redis / BullMQ\nJob transport · Retries"];
+worker [label="Node.js worker\nResolver · Pricing · Synchronization"];
+shopa [label="Shopify store A"];
+shopb [label="Shopify store B"];
+shopc [label="Shopify store C"];
+ai [label="AI provider"];
+s3 [label="Object storage"];
+merchant -> web; web -> api [label="HTTPS / event status",dir=both]; api -> auth [label="verify"]; api -> db [dir=both]; db -> relay; relay -> redis; redis -> worker; worker -> db [label="read / write",constraint=false,dir=both]; worker -> shopa [dir=both]; worker -> shopb [dir=both]; worker -> shopc [dir=both]; worker -> ai [dir=both]; worker -> s3 [dir=both]; shopb -> api [style=dashed,constraint=false]; {rank=same; shopa shopb shopc ai s3}
+}

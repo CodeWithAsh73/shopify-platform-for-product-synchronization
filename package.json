@@ -1,0 +1,34 @@
+{
+  "name": "catalog-relay",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "typecheck": "turbo typecheck",
+    "lint": "eslint .",
+    "test": "turbo build --filter=@relay/backend... && vitest run",
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @relay/database generate",
+    "db:validate": "pnpm --filter @relay/database validate",
+    "db:deploy": "pnpm --filter @relay/database deploy"
+  },
+  "devDependencies": {
+    "jose": "6.3.1",
+    "@electric-sql/pglite": "0.6.3",
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "turbo": "2.11.17",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

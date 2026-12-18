@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MANAGER
+  VIEWER
+}
+
+model Organization {
+  id           String               @id @default(uuid()) @db.Uuid
+  name         String
+  slug         String               @unique
+  baseCurrency String               @default("USD") @map("base_currency") @db.VarChar(3)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  members      OrganizationMember[]
+  auditLogs    AuditLog[]
+  products     Product[]
+  outboxEvents OutboxEvent[]
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  role           MemberRole
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+model AuditLog {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  actorId        String       @map("actor_id") @db.Uuid
+  action         String
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId, createdAt])
+  @@map("audit_logs")
+}
+
+model Product {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @map("organization_id") @db.Uuid
+  title           String
+  description     String           @default("")
+  baseCurrency    String           @map("base_currency") @db.VarChar(3)
+  revision        Int              @default(1)
+  createKey       String           @map("create_key") @db.Uuid
+  requestHash     String           @map("request_hash")
+  archivedAt      DateTime?        @map("archived_at") @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  organization    Organization     @relation(fields: [organizationId], references: [id])
+  variants        ProductVariant[]
+  versions        ProductVersion[]
+  @@unique([organizationId, id])
+  @@unique([organizationId, createKey])
+  @@index([organizationId, createdAt, id])
+  @@map("products")
+}
+
+model ProductVariant {
+  id             String  @id @default(uuid()) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  productId      String  @map("product_id") @db.Uuid
+  label          String
+  sku            String
+  price          Decimal @db.Decimal(20, 6)
+  product        Product @relation(fields: [organizationId, productId], references: [organizationId, id])
+  @@unique([productId, label])
+  @@index([organizationId, productId])
+  @@map("product_variants")
+}
+
+model ProductVersion {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  productId      String   @map("product_id") @db.Uuid
+  revision       Int
+  snapshot       Json
+  actorId        String   @map("actor_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  product        Product  @relation(fields: [organizationId, productId], references: [organizationId, id])
+  @@unique([organizationId, productId, revision])
+  @@map("product_versions")
+}
+
+model OutboxEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  aggregateId    String       @map("aggregate_id") @db.Uuid
+  revision       Int
+  type           String
+  idempotencyKey String       @unique @map("idempotency_key")
+  payload        Json
+  state          String       @default("PENDING")
+  availableAt    DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  @@index([state, availableAt])
+  @@index([organizationId, aggregateId])
+  @@map("outbox_events")
+}
+

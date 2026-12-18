@@ -1,0 +1,25 @@
+{
+  "name": "@relay/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node scripts/prisma.mjs generate",
+    "validate": "node scripts/prisma.mjs validate",
+    "deploy": "node scripts/prisma.mjs migrate deploy",
+    "build": "node scripts/prisma.mjs generate && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3"
+  }
+}

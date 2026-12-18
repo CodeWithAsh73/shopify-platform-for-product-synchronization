@@ -1,0 +1,69 @@
+import express, { type Express, type RequestHandler, type ErrorRequestHandler } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { Server } from 'socket.io';
+import pino from 'pino';
+import { Redis } from 'ioredis';
+import type { ServerConfig } from '@relay/config';
+import type { PrismaClient } from '@relay/database';
+import { createAuthenticator } from './auth.js';
+import { organizationsRouter } from './organizations.js';
+import { CatalogError, catalogRouter } from './catalog.js';
+
+export function createApp(config: ServerConfig, db: PrismaClient, authenticate: RequestHandler = createAuthenticator(config)): Express {
+  const app = express();
+  const logger = pino({ level: config.LOG_LEVEL });
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(cors({ origin: config.FRONTEND_ORIGIN, methods: ['GET','POST','PATCH','DELETE'], allowedHeaders: ['Authorization','Content-Type','Idempotency-Key'] }));
+  app.use((req, res, next) => {
+    const requestId = randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    res.on('finish', () => logger.info({ requestId, method: req.method, status: res.statusCode }, 'request completed'));
+    next();
+  });
+  app.use(express.json({ limit: '256kb' }));
+  app.get('/health/live', (_req, res) => { res.json({ status: 'ok' }); });
+  app.get('/health/ready', async (_req, res) => {
+    const checks: Record<string, string> = { database: 'unconfigured', redis: 'unconfigured' };
+    if (config.DATABASE_URL) {
+      try { await db.$queryRaw`SELECT 1`; checks.database = 'ok'; } catch { checks.database = 'unavailable'; }
+    }
+    if (config.REDIS_URL) {
+      const redis = new Redis(config.REDIS_URL, { lazyConnect: true, connectTimeout: 1500, maxRetriesPerRequest: 0, retryStrategy: () => null });
+      redis.on('error', () => {});
+      try { await redis.connect(); await redis.ping(); checks.redis = 'ok'; } catch { checks.redis = 'unavailable'; }
+      finally { redis.disconnect(); }
+    }
+    const ready = Object.values(checks).every(value => value === 'ok');
+    res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', checks });
+  });
+  const requireDatabase: RequestHandler = (_req, res, next) => {
+    if (!config.DATABASE_URL) { res.status(503).json({ code: 'DATABASE_UNCONFIGURED', message: 'Database is not configured.' }); return; }
+    next();
+  };
+  app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db));
+  app.use('/api/v1/organizations', authenticate, requireDatabase, organizationsRouter(db));
+  const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+    if (res.headersSent) { next(error); return; }
+    if (error instanceof CatalogError) { res.status(error.status).json({ code: error.code, message: error.message }); return; }
+    if (typeof error === 'object' && error !== null && 'type' in error && error.type === 'entity.parse.failed') {
+      res.status(400).json({ code: 'INVALID_JSON', message: 'Invalid JSON.' }); return;
+    }
+    logger.error({ event: 'request_failed' }, 'Request failed');
+    res.status(500).json({ code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' });
+  };
+  app.use(errorHandler);
+  return app;
+}
+
+export function createHttpServer(config: ServerConfig, db: PrismaClient) {
+  const server = createServer(createApp(config, db));
+  const io = new Server(server, { cors: { origin: config.FRONTEND_ORIGIN } });
+  // Socket subscriptions will be enabled with tenant authorization in the sync phase.
+  io.use((_socket, next) => next(new Error('Subscriptions are not enabled')));
+  return { server, io };
+}
+

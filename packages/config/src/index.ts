@@ -1,0 +1,37 @@
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
+
+export function loadWorkspaceEnv(start = process.cwd()): void {
+  let dir = start;
+  while (!existsSync(join(dir, 'pnpm-workspace.yaml'))) {
+    const parent = dirname(dir);
+    if (parent === dir) return;
+    dir = parent;
+  }
+  const file = join(dir, '.env');
+  if (existsSync(file)) process.loadEnvFile(file);
+}
+
+const serverSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  FRONTEND_ORIGIN: z.string().url().default('http://localhost:3000'),
+  DATABASE_URL: z.string().optional(),
+  REDIS_URL: z.string().url().optional(),
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_JWT_AUDIENCE: z.string().default('authenticated'),
+  LIVE_SHOPIFY_WRITES: z.enum(['false', 'true']).default('false'),
+  SHOPIFY_TRANSPORT: z.enum(['mock', 'live']).default('mock'),
+  LOG_LEVEL: z.enum(['fatal','error','warn','info','debug','trace','silent']).default('info'),
+});
+
+export function readServerConfig(env: NodeJS.ProcessEnv = process.env) {
+  const config = serverSchema.parse(env);
+  if (config.LIVE_SHOPIFY_WRITES === 'true' && config.SHOPIFY_TRANSPORT !== 'live') {
+    throw new Error('Live writes require an explicitly configured live transport');
+  }
+  return config;
+}
+export type ServerConfig = ReturnType<typeof readServerConfig>;
+

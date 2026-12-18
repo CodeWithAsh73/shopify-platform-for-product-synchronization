@@ -1,0 +1,25 @@
+{
+  "exampleOnly": true,
+  "product": {
+    "id": "prd_demo_001",
+    "revision": 12,
+    "title": "Everyday Cotton Tee",
+    "descriptionHtml": "<p>100% cotton crew neck shirt.</p>",
+    "baseCurrency": "USD",
+    "variants": [
+      {"id":"var_demo_s","sku":"TEE-BLK-S","price":"30.00","options":{"Size":"S","Color":"Black"}},
+      {"id":"var_demo_m","sku":"TEE-BLK-M","price":"30.00","options":{"Size":"M","Color":"Black"}}
+    ]
+  },
+  "listing": {
+    "storeId":"store_demo_uk",
+    "desiredRevision":15,
+    "appliedRevision":14,
+    "title":{"mode":"OVERRIDE","value":"Classic Cotton Crew Neck"},
+    "description":{"mode":"INHERIT"},
+    "currency":"GBP",
+    "variantPrices":[{"variantId":"var_demo_s","amount":"24.99"},{"variantId":"var_demo_m","amount":"24.99"}],
+    "publicationState":"DRAFT",
+    "syncState":"QUEUED"
+  }
+}

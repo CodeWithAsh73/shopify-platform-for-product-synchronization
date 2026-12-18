@@ -1,0 +1,21 @@
+import { loadWorkspaceEnv, readServerConfig } from '@relay/config';
+import { createDatabase } from '@relay/database';
+import pino from 'pino';
+import { createHttpServer } from './app.js';
+
+loadWorkspaceEnv();
+const config = readServerConfig();
+const logger = pino({ level: config.LOG_LEVEL });
+const db = createDatabase();
+const { server, io } = createHttpServer(config, db);
+server.listen(config.PORT, () => logger.info({ port: config.PORT }, 'API listening'));
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  io.close();
+  await db.$disconnect();
+}
+process.on('SIGTERM', () => { void shutdown(); });
+process.on('SIGINT', () => { void shutdown(); });
+

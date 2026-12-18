@@ -1,0 +1,19 @@
+{
+  "name": "@relay/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "bullmq": "6.7.15",
+    "@relay/config": "workspace:*",
+    "@relay/database": "workspace:*",
+    "@relay/queue": "workspace:*",
+    "pino": "10.4.0"
+  }
+}

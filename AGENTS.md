@@ -1,0 +1,11 @@
+# Repository instructions
+- Build a multi-tenant product information management platform. PostgreSQL is the only authoritative source for centrally managed catalog fields and store listing overrides. Shopify stores are downstream projections.
+- Stack: Next.js App Router frontend, Node.js LTS + Express backend, TypeScript strict, Supabase PostgreSQL + Auth, Prisma, BullMQ + Redis, separate Node workers, Socket.IO, pnpm/Turborepo. No NestJS. Keep Express controllers thin.
+- Read CODEX_PROMPT.md and docs/ before changes. Respect existing repository instructions and code; ask about conflicting decisions.
+- No production database access or Shopify writes without explicit authorization. Never print/store secrets in Git, logs, screenshots, MCP prompts or client bundles. Use placeholders and .env.example only.
+- Before using Supabase MCP, inspect project identity and read-only schema. Stop if ambiguous or production. Never use reset/drop/truncate, disable RLS, or conceal a migration. Keep reviewed migration SQL in the repo; do not improvise schema in remote SQL independently of migration history.
+- All business writes pass through Express/domain services. Frontend Supabase use is for auth only. Enforce tenant and role checks on each entity access, socket subscription and job. Do not trust organization IDs supplied by clients.
+- Database product mutation and durable outbox event commit together. Workers must be idempotent, version-aware, retryable and reconciled. Do not perform network calls inside DB transactions.
+- Never blindly override regional listing fields or delete Shopify variants on partial input. Use safe upserts and draft publication by default. Store IDs are scoped by shop and tenant, not global.
+- Keep dry-run mode and fake Shopify transport enabled for tests. Do not claim real integration success without evidence.
+- Run typecheck, lint, tests, builds and migration verification for changed modules. Report failures, missing credentials and untested scope honestly. Update docs when design changes.
