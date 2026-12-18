@@ -4,9 +4,9 @@
 
 A multi-tenant product information platform for independent Shopify stores. PostgreSQL owns the central catalog and regional overrides. Store synchronization is planned as asynchronous, version-aware delivery.
 
-**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. A temporary Vercel frontend is deployed. External integration is pending.
+**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. The dashboard and Express API are deployed on Vercel. Catalog access is pending database setup.
 
-**Repository:** [Private GitHub repository](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization)
+**Repository:** [Public GitHub repository](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization)
 
 ## Completed
 
@@ -14,14 +14,13 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Supabase JWT verification, organization creation and tenant-scoped catalog access.
 - Catalog creation, text edits, archiving, initial variants, revision snapshots and transactional outbox records.
 - Local migration validation, typecheck, lint, 14 automated tests and production build.
-- Private GitHub repository and CI configuration.
-- [Vercel frontend](https://frontend-738e.vercel.app) and backend projects are connected to the GitHub repository.
+- Public GitHub repository and CI configuration.
+- [Vercel frontend](https://frontend-738e.vercel.app) and [Express API](https://backend-orpin-omega-76.vercel.app/health/live) deploy automatically from GitHub. Browser preflight and unauthenticated access checks passed.
 - Supabase Catalog Relay Dev provisioned in Mumbai. Both reviewed migrations applied and RLS and browser-role grants verified.
 
 ## In progress
 
-- Verify the Vercel API deployment and configure private database and Redis connections.
-- Hosted environment configuration. Public Supabase settings are in the ignored local environment file. Server database connection strings remain to be configured privately.
+- Configure restricted database and Redis connections on the API. Readiness currently returns HTTP 503.
 - Notion project setup. This page and the task import file are prepared for import. Workspace writes are not yet verified.
 
 ## Future work
@@ -31,7 +30,7 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Add regional listing assignments, overrides and variant editing.
 - Dispatch outbox events, implement synchronization, retries and reconciliation.
 - Add regional pricing and localization with approvals.
-- Deploy the API and worker on a persistent Node hosting service with Redis, then verify end-to-end behavior.
+- Deploy the BullMQ worker on persistent Node hosting with Redis, then verify job processing.
 
 ## Documentation
 
@@ -51,9 +50,9 @@ A multi-tenant product information platform for independent Shopify stores. Post
 
 ## Decisions and risks
 
-Keep Shopify writes disabled until an authorized development shop is identified. The Vercel frontend needs a reachable API. BullMQ workers require persistent hosting and Redis.
+Keep Shopify writes disabled until an authorized development shop is identified. BullMQ workers require persistent hosting and Redis.
 
 ## Next review
 
-Verify the hosted API, configure private development database and Redis connections, then test sign-in and catalog operations. Task details are in the accompanying task import file.
+Configure private development database and Redis connections, then test sign-in and catalog operations. Task details are in the accompanying task import file.
 
