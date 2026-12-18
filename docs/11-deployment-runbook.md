@@ -14,7 +14,7 @@ GitHub source is pushed. Catalog Relay Dev was created in the PIM organization i
 
 ## API and worker
 
-The Express HTTP entry point supports Vercel Functions. The standalone server retains Socket.IO support. The BullMQ worker requires persistent Node hosting and managed Redis. Configure an authorized development PostgreSQL connection privately. Socket.IO hosting and worker hosting remain separate tasks.
+The Express HTTP entry point supports Vercel Functions and its build is ready. The backend currently uses Vercel Authentication for all deployments, so unauthenticated browser requests redirect to Vercel sign-in. Changing to Standard Protection would make only the production domain public and requires explicit approval. The standalone server retains Socket.IO support. The BullMQ worker requires persistent Node hosting and managed Redis. Configure the authorized development DATABASE_URL and DIRECT_URL privately in Vercel and the worker host. Configure a managed REDIS_URL for the worker and API readiness checks. Never send these values in chat. Socket.IO hosting and worker hosting remain separate tasks.
 
 ## Supabase
 
