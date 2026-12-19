@@ -51,3 +51,11 @@ The [regional dashboard](16-regional-pricing-localization.md) supports decimal p
 
 Keep live Shopify writes disabled until a specific development store is explicitly authorized.
 
+# Shopify development draft verification — 2026-12-19
+
+- Verified the configured app's client-credentials grant and product-write scope for the authorized development store.
+- Created one Shopify draft with Small and Large variants. Shopify readback confirmed draft status, option values, SKUs and prices.
+- The central draft and listing were recorded in the Squadify workspace of Catalog Relay Dev. The one-time intent and verified Shopify identifiers are retained in the outbox.
+- General live synchronization and publication remain disabled. The private operation reconciles its existing intent on repeat calls.
+- Typecheck, lint, build, migration validation and 30 automated tests passed. No database migration was required.
+
