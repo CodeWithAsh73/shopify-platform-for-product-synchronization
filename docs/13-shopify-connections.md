@@ -38,3 +38,13 @@ Supabase Dev recorded store_connections as 20261218112224. Prisma recorded 20261
 Use the backend-only SHOPIFY_CREDENTIAL_KEY and a separate SHOPIFY_REFRESH_SECRET shared by the backend and worker. The worker needs SHOPIFY_REFRESH_ORIGIN. Configure a trusted HTTPS API origin. Keep the frontend free of both secrets.
 
 Live operation requires a separately authorized store and app. Use SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET and the exact HTTPS SHOPIFY_CALLBACK_URL. For eligible older custom connections, set SHOPIFY_LEGACY_ORG and SHOPIFY_LEGACY_DOMAIN explicitly. Use SHOPIFY_OWNED_ORG and SHOPIFY_OWNED_DOMAIN only for the owned app grant. Disable provider query logging at the proxy, verify the live OAuth redirect and app distribution, and test revocation before rollout. Publishing, webhook registration and product synchronization are outside this phase. Keep LIVE_SHOPIFY_WRITES=false.
+
+## Named development store eligibility
+
+The backend supports a private, read-only eligibility check for
+`3dproductt.myshopify.com`. Configure `SHOPIFY_DEV_CLIENT_KEY` and
+`SHOPIFY_DEV_CLIENT_SECRECT` on the backend. The private worker credential
+protects the check. It requests a client-credentials grant and verifies the
+shop identity and product scope. The token is never returned or persisted.
+Shopify requires the app and store to belong to the same Shopify organization
+for this grant. A successful check does not enable live synchronization.

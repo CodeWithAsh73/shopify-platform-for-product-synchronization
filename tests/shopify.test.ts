@@ -5,6 +5,21 @@ import { readServerConfig } from '../packages/config/src/index.js';
 import { hash, nonce, shopDomain, start, vault, verifyCallback } from '../apps/backend/src/shopify/security.js';
 import { provider } from '../apps/backend/src/shopify/provider.js';
 import { authorize, connections } from '../apps/backend/src/shopify/connections.js';
+import { devConfig, DEV_SHOP, devCheck } from '../apps/backend/src/shopify/dev-check.js';
+
+it('isolates the named development app configuration from simulated transport', async () => {
+  const config = readServerConfig({ SHOPIFY_DEV_CLIENT_KEY: 'test-key', SHOPIFY_DEV_CLIENT_SECRECT: 'test-secret' });
+  const live = devConfig(config);
+  expect(config.SHOPIFY_TRANSPORT).toBe('mock');
+  expect(live).toMatchObject({
+    SHOPIFY_TRANSPORT: 'live',
+    SHOPIFY_OWNED_DOMAIN: DEV_SHOP,
+    SHOPIFY_CLIENT_ID: 'test-key',
+    SHOPIFY_CLIENT_SECRET: 'test-secret',
+  });
+  const handler = devCheck(config) as (req: unknown, res: unknown) => Promise<void>;
+  await expect(handler({ get: () => '' }, {})).rejects.toMatchObject({ status: 401 });
+});
 
 const c = readServerConfig({ SHOPIFY_CREDENTIAL_KEY: nonce(), NODE_ENV: 'test' });
 const shop = 'example-store.myshopify.com';
