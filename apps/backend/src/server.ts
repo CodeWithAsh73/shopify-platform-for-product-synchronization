@@ -7,14 +7,15 @@ loadWorkspaceEnv();
 const config = readServerConfig();
 const logger = pino({ level: config.LOG_LEVEL });
 const db = createDatabase();
-const { server, io } = createHttpServer(config, db);
+const dispatchDb = createDatabase('dispatch');
+const { server, io } = createHttpServer(config, db, dispatchDb);
 server.listen(config.PORT, () => logger.info({ port: config.PORT }, 'API listening'));
 let stopping = false;
 async function shutdown() {
   if (stopping) return;
   stopping = true;
   io.close();
-  await db.$disconnect();
+  await Promise.all([db.$disconnect(), dispatchDb.$disconnect()]);
 }
 process.on('SIGTERM', () => { void shutdown(); });
 process.on('SIGINT', () => { void shutdown(); });

@@ -31,7 +31,7 @@ export async function claim(db: PrismaClient) {
  WHERE e.type LIKE 'listing.%' AND e.payload->>'simulation'='true' AND s.simulation
  AND e.state IN ('PENDING','LEASED','QUEUED','RETRY') AND e.available_at<=now()
  AND (s.sync_after IS NULL OR s.sync_after<=now())
- ORDER BY e.available_at,e.id LIMIT 16 FOR UPDATE OF e SKIP LOCKED
+ ORDER BY e.available_at,e.id LIMIT 8 FOR UPDATE OF e SKIP LOCKED
  )
  UPDATE outbox_events e SET state='LEASED',available_at=now()+interval '2 minutes',
  dispatch_no=e.dispatch_no+1 FROM picked WHERE e.id=picked.id

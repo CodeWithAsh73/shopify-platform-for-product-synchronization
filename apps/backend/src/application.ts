@@ -14,7 +14,7 @@ import { CatalogError, catalogRouter } from './catalog.js';
 import { storeRoutes } from './shopify/routes.js';
 import { syncRoutes } from './sync/routes.js';
 
-export function createApp(config: ServerConfig, db: PrismaClient, authenticate: RequestHandler = createAuthenticator(config)): Express {
+export function createApp(config: ServerConfig, db: PrismaClient, authenticate: RequestHandler = createAuthenticator(config), dispatchDb: PrismaClient = db): Express {
   const app = express();
   const logger = pino({ level: config.LOG_LEVEL });
   app.disable('x-powered-by');
@@ -47,7 +47,7 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
     next();
   };
   const stores = storeRoutes(db, config);
-  const sync = syncRoutes(db, config);
+  const sync = syncRoutes(db, config, dispatchDb);
   app.use('/api/v1/internal/sync', requireDatabase, sync.internal);
   app.use('/api/v1/organizations/:id/sync', authenticate, requireDatabase, sync.router);
   app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
@@ -70,8 +70,8 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   return app;
 }
 
-export function createHttpServer(config: ServerConfig, db: PrismaClient) {
-  const server = createServer(createApp(config, db));
+export function createHttpServer(config: ServerConfig, db: PrismaClient, dispatchDb: PrismaClient = db) {
+  const server = createServer(createApp(config, db, undefined, dispatchDb));
   const io = new Server(server, { cors: { origin: config.FRONTEND_ORIGIN } });
   // Socket subscriptions will be enabled with tenant authorization in the sync phase.
   io.use((_socket, next) => next(new Error('Subscriptions are not enabled')));

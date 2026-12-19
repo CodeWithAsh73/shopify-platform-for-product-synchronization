@@ -44,7 +44,7 @@ export function startSync(
         throw Error("Delivery not confirmed");
       }
     },
-    { connection, concurrency: 2 },
+    { connection, concurrency: 1 },
   );
   queue.on("error", () => logger.warn("Draft queue unavailable"));
   consumer.on("error", () => logger.warn("Draft processor unavailable"));

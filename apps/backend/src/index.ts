@@ -4,6 +4,6 @@ import { createDatabase } from '@relay/database';
 import { createApp } from './application.js';
 
 const app: Express = express();
-app.use(createApp(readServerConfig(), createDatabase()));
+app.use(createApp(readServerConfig(), createDatabase(), undefined, createDatabase('dispatch')));
 
 export default app;

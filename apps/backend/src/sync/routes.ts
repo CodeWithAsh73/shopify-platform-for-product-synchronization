@@ -91,7 +91,7 @@ export async function requestJob(
   });
 }
 
-export function syncRoutes(db: PrismaClient, c: ServerConfig): { internal: Router; router: Router } {
+export function syncRoutes(db: PrismaClient, c: ServerConfig, dispatchDb: PrismaClient): { internal: Router; router: Router } {
   const internal = Router(),
     router = Router({ mergeParams: true });
   const enabled =
@@ -116,18 +116,18 @@ export function syncRoutes(db: PrismaClient, c: ServerConfig): { internal: Route
     next();
   });
   internal.post("/claim", async (_req, res) => {
-    res.json({ tickets: await claim(db) });
+    res.json({ tickets: await claim(dispatchDb) });
   });
   internal.post("/ack", async (req, res) => {
     res.json({
       count: await acknowledge(
-        db,
+        dispatchDb,
         input(z.array(ticket).min(1).max(16), req.body),
       ),
     });
   });
   internal.post("/deliver", async (req, res) => {
-    res.json({ state: await deliver(db, input(ticket, req.body)) });
+    res.json({ state: await deliver(dispatchDb, input(ticket, req.body)) });
   });
   router.use(async (req, res, next) => {
     const member = await findMembership(
