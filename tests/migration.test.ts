@@ -1,6 +1,8 @@
 import { it, expect } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { readFile } from 'node:fs/promises';
+import { changeVariants } from '../apps/backend/src/variants.js';
+import { Prisma } from '../packages/database/src/index.js';
 
 it('applies the foundation migration in PostgreSQL with RLS and membership constraints', async () => {
   const db = new PGlite();
@@ -37,6 +39,7 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
       AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')`);
     expect(locked.rows).toHaveLength(3);
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219060000_regional_listings/migration.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219070000_variant_edit_policy/migration.sql', import.meta.url), 'utf8'));
     const listingTables = await db.query(`SELECT relname FROM pg_class WHERE relname IN
       ('product_listings','listing_prices','listing_versions') AND relrowsecurity
       AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
@@ -70,8 +73,32 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await db.exec(`INSERT INTO product_variants(id,organization_id,product_id,label,sku,price)
       VALUES ('${other}','${org}','${product}','Default','SKU',10);
       INSERT INTO listing_prices(organization_id,product_id,listing_id,variant_id,currency,price)
-      VALUES ('${org}','${product}','${listing}','${other}','USD',11.333333);
-      UPDATE product_variants SET price=12.5, label='Blue', sku='B' WHERE id='${other}'`);
+      VALUES ('${org}','${product}','${listing}','${other}','USD',11.333333)`);
+    expect((await db.query("UPDATE product_variants SET price=500 RETURNING id")).rows).toHaveLength(0);
+    await db.transaction(async tx=>{
+      const scope = "SELECT set_config('relay.edit_organization',$1,true),set_config('relay.edit_product',$2,true)";
+      for (const mismatch of [[org, store], ['55555555-5555-4555-8555-555555555555', product]]) {
+        await tx.query(scope, mismatch);
+        expect((await tx.query("UPDATE product_variants SET price=500 RETURNING id")).rows).toHaveLength(0);
+      }
+      // Exercise the SQL emitted by Express as the restricted role, including the scope setup.
+      const query = (strings: TemplateStringsArray, ...values: string[]) => {
+        const statement = Prisma.sql(strings, ...values);
+        return tx.query(statement.text, statement.values);
+      };
+      const adapter = {
+        productVariant: { findMany: async () => [
+          { id: other, label: 'Default', sku: 'SKU', price: new Prisma.Decimal(10) },
+        ] },
+        $queryRaw: query,
+        $executeRaw: async (strings: TemplateStringsArray, ...values: string[]) =>
+          (await query(strings, ...values)).affectedRows,
+      } as unknown as Prisma.TransactionClient;
+      await changeVariants(adapter, org, product, [{ id: other, label: 'Blue', sku: 'B', price: '12.5' }]);
+    });
+    expect((await db.query("UPDATE product_variants SET price=500 RETURNING id")).rows).toHaveLength(0);
+    expect((await db.query("SELECT label,sku,price::text FROM product_variants WHERE id=$1",[other])).rows)
+      .toEqual([{label:'Blue',sku:'B',price:'12.500000'}]);
     await expect(db.exec('UPDATE listing_prices SET price=-1')).rejects.toThrow();
     await expect(db.exec('UPDATE listing_versions SET revision=2')).rejects.toThrow();
     expect((await db.query('SELECT price::text as price FROM listing_prices')).rows).toEqual([{price:'11.333333'}]);

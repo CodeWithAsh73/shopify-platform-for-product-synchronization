@@ -23,6 +23,8 @@ Omitted overrides stay unchanged. Explicit null resets an override. All amounts 
 
 ## Persistence and safety
 
+Variant updates require a matching organization ID and product ID in transaction-local PostgreSQL settings. Express sets these only after checking membership and locking the selected product. PostgreSQL clears the settings when the transaction ends. The API can update variant labels, SKUs and prices only. The migration test verifies stored values, rejection outside the lock scope and isolation after commit.
+
 The product row serializes assignments and regional edits with central changes. Unique constraints prevent duplicate destinations. Composite foreign keys keep price references inside the listing's product and tenant. A product change advances each assigned draft. The transaction records immutable snapshots, audit entries and outbox events using listing ID and desired revision as the event identity. Archiving disables the drafts. The API cannot delete variants or change publication state.
 
 The outbox dispatcher and Shopify synchronization are separate work. An applied revision of zero means no confirmed downstream application. A future worker must recheck the active tenant, transport, connection, listing state, latest revision, price readiness and publication approval before delivery.

@@ -32,6 +32,9 @@ export async function changeVariants(
   // Free the old names inside this transaction so two labels can trade places.
   const edited = changed.filter((v) => v.id);
   if (edited.length) {
+    // The caller has checked membership and locked this product. Scope RLS to this transaction.
+    await tx.$queryRaw`SELECT set_config('relay.edit_organization', ${organizationId}::uuid::text, true),
+      set_config('relay.edit_product', ${productId}::uuid::text, true)`;
     const rows = JSON.stringify(edited);
     await tx.$executeRaw`UPDATE product_variants v SET label=gen_random_uuid()::text
       FROM jsonb_to_recordset(${rows}::jsonb) AS m(id uuid,label text)

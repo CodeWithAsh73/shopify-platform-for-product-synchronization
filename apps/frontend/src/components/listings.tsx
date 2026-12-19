@@ -332,14 +332,20 @@ function ProductListings({
           </p>
           <button
             className="text-action"
-            onClick={() => setPicked(picked.length === choices.length ? [] : choices.map((s) => s.id))}
+            disabled={busy}
+            onClick={() => setPicked(picked.length ? [] : choices.slice(0, 50).map((s) => s.id))}
           >
-            {picked.length === choices.length ? 'Clear selection' : 'Select all eligible stores'}
+            {picked.length
+              ? 'Clear selection'
+              : choices.length > 50
+                ? 'Select first 50 stores'
+                : 'Select all eligible stores'}
           </button>
           {choices.map((s) => (
             <label className="store-choice" key={s.id}>
               <input
                 type="checkbox"
+                disabled={busy || (picked.length >= 50 && !picked.includes(s.id))}
                 checked={picked.includes(s.id)}
                 onChange={(e) =>
                   setPicked(e.target.checked ? [...picked, s.id] : picked.filter((id) => id !== s.id))
