@@ -14,9 +14,9 @@ The initial catalog supports creation with variants, title and description edits
 
 ## Verification and limitations
 
-The schema is validated locally. Tests exercise JWT verification, tenant denial, catalog authorization, and all three migrations in an embedded PostgreSQL instance, including cross-tenant foreign keys and RLS. Run the verification commands in the README after changes.
+The schema is validated locally. Tests exercise JWT verification, tenant denial, catalog authorization, and all six migrations in an embedded PostgreSQL instance, including cross-tenant foreign keys and RLS. Run the verification commands in the README after changes.
 
-All three checked-in migrations were applied to Catalog Relay Dev in Mumbai. The Vercel dashboard and API are deployed from the CodeWithAsh73 repository. The dashboard targets the primary API domain. Liveness, CORS preflight and rejection of anonymous organization access passed. Readiness returned HTTP 200 for Redis and PostgreSQL. A restricted Prisma read succeeded against the Dev pooler. The Vercel daemon processed a BullMQ health job. The hosted sign-in and catalog checks below passed. Shopify calls remain untested. Docker was unavailable on the development host.
+All six checked-in migrations were applied to Catalog Relay Dev in Mumbai. The Vercel dashboard and API are deployed from the CodeWithAsh73 repository. The dashboard targets the primary API domain. Liveness, CORS preflight and rejection of anonymous organization access passed. Readiness returned HTTP 200 for Redis and PostgreSQL. A restricted Prisma read succeeded against the Dev pooler. The Vercel daemon processed a BullMQ health job. The hosted sign-in and catalog checks below passed. Shopify calls remain untested. Docker was unavailable on the development host.
 
 ## Hosted Dev verification, 2026-12-18
 
@@ -32,7 +32,9 @@ The [Stores workflow](13-shopify-connections.md) includes mock authorization, en
 
 ## Regional listings
 
-The [regional editor](14-regional-listings.md) supports assignments, local title and description overrides, per-variant pricing, draft previews and pause controls. The fifth application migration was tested, applied to Dev and recorded in Prisma. Central edits advance listing versions without deleting omitted variants or overwriting local choices.
+The [regional editor](14-regional-listings.md) supports assignments, local title and description overrides, per-variant pricing, draft previews and pause controls. The fifth migration added listings. The first hosted edit exposed a missing update policy for variants. The sixth migration scoped variant edits to the selected workspace and product. Both migrations passed local PostgreSQL tests and were applied to Dev and recorded in Prisma. Central edits advance listing versions without deleting omitted variants or overwriting local choices.
+
+The hosted retest created a two-variant product and assigned it to two simulated stores. Repeating the assignment created no duplicates. A partial central edit preserved the omitted variant and the first store's overrides while the second store inherited the new values. Stale updates returned 409. Cross-workspace reads and edits returned 404. Mobile preview, selective reset and pausing passed. After archival, Dev contained nine listing snapshots with nine matching audit entries and nine pending events. Both stores were disconnected and both temporary accounts were removed. Keep archived QA fixtures out of future live dispatch. No Shopify requests were sent.
 
 ## Next work
 

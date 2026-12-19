@@ -2,7 +2,7 @@
 
 ## Current state
 
-GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The five checked-in SQL migrations were applied with user approval through Supabase. All thirteen Catalog Relay application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains the restricted runtime and Prisma history connections. Never copy it to Git, Notion, a frontend bundle or build logs. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. The API passed readiness with both dependencies. The worker runs as a separate Vercel daemon.
+GitHub source is pushed. Catalog Relay Dev was created in the PIM organization in Mumbai (`ap-south-1`). The six checked-in SQL migrations were applied with user approval through Supabase. All thirteen Catalog Relay application tables have RLS enabled and no SELECT grant for anon or authenticated. The ignored local environment file contains the restricted runtime and Prisma history connections. Never copy it to Git, Notion, a frontend bundle or build logs. Vercel projects frontend-738e and backend are linked to the CodeWithAsh73 repository. The frontend URL is https://frontend-738e.vercel.app. The Express entry point supports Vercel Functions. The API passed readiness with both dependencies. The worker runs as a separate Vercel daemon.
 
 ## Vercel deployments
 
@@ -27,7 +27,7 @@ To verify, inspect the daemon with `vercel daemons list --project catalog-relay-
 
 ## Supabase
 
-Catalog Relay Dev (krdgyntlvxiqkunluktn) has five Catalog Relay migrations. On 2026-12-18 and 2026-12-19 the checked-in SQL and schema were compared with Dev, then Prisma recorded each migration with migrate resolve --applied. All five SHA-256 checksums matched and migrate status reported an up-to-date database. Do not replay these steps.
+Catalog Relay Dev (krdgyntlvxiqkunluktn) has six Catalog Relay migrations. On 2026-12-18 and 2026-12-19 the checked-in SQL and schema were compared with Dev, then Prisma recorded each migration with migrate resolve --applied. All six SHA-256 checksums matched and migrate status reported an up-to-date database. Do not replay these steps.
 
 | Supabase version | Prisma directory |
 | --- | --- |
@@ -36,6 +36,7 @@ Catalog Relay Dev (krdgyntlvxiqkunluktn) has five Catalog Relay migrations. On 2
 | 20261218102725 | 20261218110000_relay_api |
 | 20261218112224 | 20261218120000_store_connections |
 | 20261219045936 | 20261219060000_regional_listings |
+| 20261219051514 | 20261219070000_variant_edit_policy |
 
 The one-time Dev operations in [dev-baseline](../packages/database/operations/dev-baseline) are separate from application migrations. Supabase recorded 01_provision.sql as 20261218110941 and 02_restrict.sql as 20261218110958. After the first resolve, the table owner ran 03_history.sql to enable RLS and revoke browser and runtime grants. The administrator revoked schema creation before the remaining two resolves.
 
