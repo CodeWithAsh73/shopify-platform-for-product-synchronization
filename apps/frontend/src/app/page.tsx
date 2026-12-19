@@ -6,10 +6,11 @@ import type { Session } from '@supabase/supabase-js';
 import { api, apiBase, supabase, type Organization } from '../lib/auth';
 import { Catalog,type Product } from '../components/catalog';
 import { Sync } from '../components/sync';
+import { Regional } from '../components/regional';
 import { Listings } from '../components/listings';
 import { Stores, useStores } from '../components/stores';
 
-type View = 'overview' | 'workspace' | 'catalog' | 'stores' | 'listings' | 'sync';
+type View = 'overview' | 'workspace' | 'catalog' | 'stores' | 'listings' | 'sync' | 'regional';
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
@@ -94,12 +95,13 @@ export default function Home() {
         <button className={'nav-item ' + (view === 'stores' ? 'active' : '')} onClick={() => {setStoreNotice('');setView('stores')}}><Store size={19}/> Stores</button>
         <button className={'nav-item ' + (view === 'listings' ? 'active' : '')} onClick={() => { setRegional(null);setView('listings'); }}><Layers3 size={19}/> Regional listings</button>
         <button className={'nav-item ' + (view === 'sync' ? 'active' : '')} onClick={() => setView('sync')}><Activity size={19}/> Synchronization</button>
+        <button className={'nav-item ' + (view === 'regional' ? 'active' : '')} onClick={() => setView('regional')}><Globe2 size={19}/> Pricing and localization</button>
         <button className={'nav-item ' + (view === 'workspace' ? 'active' : '')} onClick={() => setView('workspace')}><Settings2 size={19}/> Workspace settings</button>
       </nav>
       <div className="side-footer"><span className="footer-icon"><ShieldCheck size={19}/></span><div>Tenant isolation<small>Workspace security</small></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{view === 'overview' ? 'Overview' : view === 'catalog' ? 'Catalog' : view === 'stores' ? 'Stores' : view==='listings'?'Regional listings':view==='sync'?'Synchronization':'Settings'}</strong></div>
+      <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{view === 'overview' ? 'Overview' : view === 'catalog' ? 'Catalog' : view === 'stores' ? 'Stores' : view==='listings'?'Regional listings':view==='sync'?'Synchronization':view==='regional'?'Pricing and localization':'Settings'}</strong></div>
         <div className="top-actions"><span className={'connection ' + (health.isSuccess ? 'online' : '')}><i/>{health.isSuccess ? 'API online' : health.isPending ? 'Checking API' : 'API offline'}</span>
           {session ? <button className="account" onClick={() => void signOut()} title="Sign out"><LogOut size={17}/> Sign out</button>
             : <button className="account" onClick={() => setDialog('auth')}><CircleUserRound size={18}/> Sign in</button>}</div>
@@ -133,7 +135,8 @@ export default function Home() {
               <div className="notice"><CircleHelp size={18}/><span>{supabase ? 'Workspace access is verified by the API.' : 'Configure Supabase in the root .env to enable sign-in.'}</span></div>
             </section>
           </div>
-        </> : view==='sync'? <Sync key={current?.id??'none'} org={current} userId={session?.user.id} listings={()=>{setRegional(null);setView('listings')}} setup={()=>setDialog(session?'workspace':'auth')}/>
+        </> : view==='regional'? <Regional key={current?.id??'none'} org={current} userId={session?.user.id} setup={()=>setDialog(session?'workspace':'auth')}/>
+        : view==='sync'? <Sync key={current?.id??'none'} org={current} userId={session?.user.id} listings={()=>{setRegional(null);setView('listings')}} setup={()=>setDialog(session?'workspace':'auth')}/>
         : view==='listings'? <Listings key={current?.id??'none'} organization={current} userId={session?.user.id} initial={regional&&regional.org===current?.id?regional.product:undefined} onCatalog={()=>setView('catalog')} onStores={()=>setView('stores')} onSetup={()=>setDialog(session?'workspace':'auth')}/>
         : view === 'stores' ? <Stores key={current?.id ?? 'none'} organization={current} userId={session?.user.id} notice={storeNotice} onSetup={()=>setDialog(session?'workspace':'auth')}/> : view === 'catalog' ? <Catalog key={current?.id ?? 'none'} organization={current} userId={session?.user.id} onListings={product=>{if(current)setRegional({org:current.id,product});setView('listings')}} onSetup={() => setDialog(session ? 'workspace' : 'auth')}/> : <>
           <div className="page-heading"><div><div className="eyebrow"><span/> WORKSPACE</div><h1>Workspace settings</h1><p>Review the organization selected for this session.</p></div>

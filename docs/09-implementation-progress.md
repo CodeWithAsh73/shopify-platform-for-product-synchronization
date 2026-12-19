@@ -40,10 +40,14 @@ The hosted retest created a two-variant product and assigned it to two simulated
 
 The [draft relay](15-simulated-sync.md) uses leased listing events, BullMQ and the authenticated worker API. The seventh migration adds simulated products and attempt history. Tests cover independent store delivery, Redis handoff recovery, timeouts, throttling, stale revisions, drift, roles, pause and archive behavior. No live Shopify transport is connected to the relay.
 
+## Regional pricing and localization
+
+The [regional dashboard](16-regional-pricing-localization.md) supports decimal pricing policies, manual override precedence and reviewed translations. The eighth migration was applied to Catalog Relay Dev and reconciled with Prisma. AI generation is optional and disabled by default.
+
 ## Next work
 
 1. Review worker capacity before relying on continuous processing.
-2. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
+2. Complete the remaining dashboard screens and production readiness checks.
 
 Keep live Shopify writes disabled until a specific development store is explicitly authorized.
 

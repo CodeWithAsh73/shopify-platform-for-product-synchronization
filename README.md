@@ -6,7 +6,7 @@ A multi-tenant Shopify product information platform. PostgreSQL owns the central
 
 The foundation includes a Next.js dashboard, Express API, separate BullMQ worker, Prisma schema and migrations, Supabase session verification, organization creation and switching, and a first catalog workflow. Products support initial variants, title and description edits, archival, revision checks and transactional outbox events.
 
-The Stores screen supports simulated onboarding, expiring OAuth, eligible legacy tokens and connection checks. The worker handles renewal checks and health jobs. See [Shopify store connections](docs/13-shopify-connections.md). The [regional listings editor](docs/14-regional-listings.md) assigns products to stores and previews draft titles, descriptions and variant price overrides. The [synchronization dashboard](docs/15-simulated-sync.md) tracks per-store mock deliveries, retries and reconciliation. Regional pricing rules and localization are planned. Live Shopify writes are disabled.
+The Stores screen supports simulated onboarding, expiring OAuth, eligible legacy tokens and connection checks. The worker handles renewal checks and health jobs. See [Shopify store connections](docs/13-shopify-connections.md). The [regional listings editor](docs/14-regional-listings.md) assigns products to stores and previews draft titles, descriptions and variant price overrides. The [synchronization dashboard](docs/15-simulated-sync.md) tracks per-store mock deliveries, retries and reconciliation. The [regional pricing and localization dashboard](docs/16-regional-pricing-localization.md) supports versioned store policies and translation review. Live Shopify writes are disabled.
 
 ## Requirements
 

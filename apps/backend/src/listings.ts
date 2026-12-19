@@ -3,6 +3,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@relay/database';
 import { CatalogError } from './catalog-error.js';
+import { calculatePrice, policySnapshot } from './regional/money.js';
 
 type Product = Prisma.ProductGetPayload<{ include: { variants: true } }>;
 const details = {
@@ -74,6 +75,7 @@ function stale(): never {
   throw new CatalogError(409, 'REVISION_CONFLICT', 'The product or listing changed. Reload before editing.');
 }
 export function preview(product: Product, l: Listing) {
+  const policy = policySnapshot(l.pricingPolicy);
   const overrides = new Map(l.prices.map((p) => [p.variantId, p]));
   const variants = product.variants.map((v) => {
     const p = overrides.get(v.id);
@@ -83,7 +85,9 @@ export function preview(product: Product, l: Listing) {
         ? p?.currency === l.store.currency
           ? override
           : null
-        : product.baseCurrency === l.store.currency
+        : policy && policy.baseCurrency === product.baseCurrency && policy.currency === l.store.currency
+          ? calculatePrice(v.price.toFixed(6), policy)
+          : product.baseCurrency === l.store.currency
           ? v.price.toFixed(6)
           : null;
     return {
@@ -107,6 +111,7 @@ export function preview(product: Product, l: Listing) {
     publicationState: l.publicationState,
     enabled: l.enabled,
     currency: l.store.currency,
+    pricingPolicy: policy,
     titleOverride: l.titleOverride,
     descriptionOverride: l.descriptionOverride,
     title: l.titleOverride ?? product.title,
@@ -123,7 +128,7 @@ export function preview(product: Product, l: Listing) {
             : 'Draft',
   };
 }
-async function record(tx: Tx, product: Product, rows: Listing[], actorId: string, type: string) {
+export async function record(tx: Tx, product: Product, rows: Listing[], actorId: string, type: string) {
   if (!rows.length) return;
   const organizationId = product.organizationId,
     productId = product.id;
@@ -173,7 +178,7 @@ export async function propagate(tx: Tx, product: Product, actorId: string) {
     product.archivedAt ? 'listing.archived' : 'listing.product_changed',
   );
 }
-async function lock(tx: Tx, org: string, id: string, rev: number) {
+export async function lock(tx: Tx, org: string, id: string, rev: number) {
   // All writers serialize on the same master before inspecting regional revisions.
   const rows = await tx.$queryRaw<
     { revision: number }[]

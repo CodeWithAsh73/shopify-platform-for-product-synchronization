@@ -129,6 +129,7 @@ model OutboxEvent {
 }
 
 model Store {
+  regionalPolicies RegionalPolicy[]
   syncAfter      DateTime? @map("sync_after") @db.Timestamptz(6)
   id             String @id @default(uuid()) @db.Uuid
   organizationId String @map("organization_id") @db.Uuid
@@ -180,6 +181,8 @@ model StoreOAuthAttempt {
 }
 
 model ProductListing {
+  localizationCandidates LocalizationCandidate[]
+  pricingPolicy Json? @map("pricing_policy")
   verifiedSyncAt DateTime? @map("verified_sync_at") @db.Timestamptz(6)
   projections    SimulatedProduct[]
   @@unique([organizationId,storeId,id],map:"listing_destination")
@@ -253,5 +256,37 @@ model SimulatedProduct {
   listing        ProductListing @relation(fields:[organizationId,storeId,listingId],references:[organizationId,storeId,id])
   @@unique([organizationId,storeId,externalId])
   @@map("simulated_products")
+}
+
+model RegionalPolicy {
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  version Int
+  policy Json
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  store Store @relation(fields:[organizationId,storeId],references:[organizationId,id])
+  @@id([organizationId,storeId])
+  @@map("regional_policies")
+}
+
+model LocalizationCandidate {
+  id String @id @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  listingId String @map("listing_id") @db.Uuid
+  productRevision Int @map("product_revision")
+  listingRevision Int @map("listing_revision")
+  locale String
+  templateVersion String @map("template_version")
+  provider String
+  source Json
+  candidate Json
+  state String @default("PENDING")
+  createdBy String @map("created_by") @db.Uuid
+  reviewedBy String? @map("reviewed_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  listing ProductListing @relation(fields:[organizationId,productId,listingId],references:[organizationId,productId,id])
+  @@index([organizationId,listingId,createdAt],map:"localization_listing")
+  @@map("localization_candidates")
 }
 

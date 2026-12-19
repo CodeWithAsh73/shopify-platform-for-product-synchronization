@@ -13,13 +13,14 @@ import { organizationsRouter } from './organizations.js';
 import { CatalogError, catalogRouter } from './catalog.js';
 import { storeRoutes } from './shopify/routes.js';
 import { syncRoutes } from './sync/routes.js';
+import { regionalRoutes } from './regional/routes.js';
 
 export function createApp(config: ServerConfig, db: PrismaClient, authenticate: RequestHandler = createAuthenticator(config), dispatchDb: PrismaClient = db): Express {
   const app = express();
   const logger = pino({ level: config.LOG_LEVEL });
   app.disable('x-powered-by');
   app.use((helmet as unknown as () => RequestHandler)());
-  app.use(cors({ origin: config.FRONTEND_ORIGIN, methods: ['GET','POST','PATCH','DELETE'], allowedHeaders: ['Authorization','Content-Type','Idempotency-Key'] }));
+  app.use(cors({ origin: config.FRONTEND_ORIGIN, methods: ['GET','POST','PUT','PATCH','DELETE'], allowedHeaders: ['Authorization','Content-Type','Idempotency-Key'] }));
   app.use((req, res, next) => {
     const requestId = randomUUID();
     res.setHeader('X-Request-Id', requestId);
@@ -50,6 +51,7 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   const sync = syncRoutes(db, config, dispatchDb);
   app.use('/api/v1/internal/sync', requireDatabase, sync.internal);
   app.use('/api/v1/organizations/:id/sync', authenticate, requireDatabase, sync.router);
+  app.use('/api/v1/organizations/:id/regional', authenticate, requireDatabase, regionalRoutes(db, config.SHOPIFY_TRANSPORT === 'mock'));
   app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
   app.get('/api/v1/shopify/oauth/callback', requireDatabase, stores.callback);
   app.use('/api/v1/organizations/:id/stores', authenticate, requireDatabase, stores.router);

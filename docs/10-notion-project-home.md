@@ -16,7 +16,7 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Local migration validation, typecheck, lint, automated tests and production build.
 - Public GitHub repository and CI configuration.
 - [Vercel frontend](https://frontend-738e.vercel.app) and [Express API](https://backend-orpin-omega-76.vercel.app/health/live) deploy automatically from GitHub. Browser preflight and unauthenticated access checks passed.
-- Supabase Catalog Relay Dev provisioned in Mumbai. All seven Catalog Relay migrations applied and RLS and browser-role grants verified.
+- Supabase Catalog Relay Dev provisioned in Mumbai. All eight Catalog Relay migrations applied and RLS and browser-role grants verified.
 - The API passed readiness with PostgreSQL and Redis. The worker processed a health job.
 - Hosted sign-in, role checks, cross-tenant isolation and all three catalog revisions verified. Prisma history reconciled.
 - Private Notion project home, tracker and document library verified.
@@ -25,6 +25,8 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - [Regional listings](14-regional-listings.md), preview, local overrides and variant editing.
 
 - [Simulated synchronization](15-simulated-sync.md) with per-store delivery history, retries and reconciliation.
+
+- [Regional pricing and localization](16-regional-pricing-localization.md) with versioned policies and translation review.
 
 ## Future work
 
