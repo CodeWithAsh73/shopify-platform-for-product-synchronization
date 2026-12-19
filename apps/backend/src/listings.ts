@@ -190,7 +190,7 @@ export async function lock(tx: Tx, org: string, id: string, rev: number) {
     include: { variants: { orderBy: { id: 'asc' } } },
   });
 }
-export function listingRoutes(db: PrismaClient, simulation: boolean): Router {
+export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive = false): Router {
   const router = Router({ mergeParams: true });
   router.get('/:productId/listings', async (req, res) => {
     const organizationId = tenant(req),
@@ -199,7 +199,7 @@ export function listingRoutes(db: PrismaClient, simulation: boolean): Router {
       where: { organizationId, id: productId, archivedAt: null },
       include: {
         variants: { orderBy: { id: 'asc' } },
-        listings: { where: { organizationId, store: { simulation } }, include: details },
+        listings: { where: { organizationId, ...(includeLive ? {} : { store: { simulation } }) }, include: details },
       },
     });
     if (!product) missing();
@@ -218,7 +218,7 @@ export function listingRoutes(db: PrismaClient, simulation: boolean): Router {
           where: {
             organizationId,
             id: { in: input.storeIds },
-            simulation,
+            ...(includeLive ? {} : { simulation }),
             status: 'connected',
             scopes: { has: 'write_products' },
             credentials: {
@@ -260,7 +260,7 @@ export function listingRoutes(db: PrismaClient, simulation: boolean): Router {
     const listing = await db.$transaction(
       async (tx) => {
         const product = await lock(tx, organizationId, productId, productRevision);
-        const where = { organizationId, productId, id: listingId, store: { simulation } };
+        const where = { organizationId, productId, id: listingId, ...(includeLive ? {} : { store: { simulation } }) };
         const old = await tx.productListing.findFirst({ where, include: details });
         if (!old) missing();
         if (old.desiredRevision !== expectedRevision || (prices?.length && currency !== old.store.currency))

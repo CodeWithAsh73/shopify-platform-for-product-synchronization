@@ -22,6 +22,7 @@ const serverSchema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_JWT_AUDIENCE: z.string().default('authenticated'),
   LIVE_SHOPIFY_WRITES: z.enum(['false', 'true']).default('false'),
+  SHOPIFY_OWNER_PUBLISH_ENABLED: z.enum(['false', 'true']).default('false'),
   SHOPIFY_TRANSPORT: z.enum(['mock', 'live']).default('mock'),
   SHOPIFY_CREDENTIAL_KEY: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   SHOPIFY_CLIENT_ID: z.string().min(1).optional(),

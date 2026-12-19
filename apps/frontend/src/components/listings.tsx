@@ -5,6 +5,7 @@ import { ArrowRight, Check, Eye, Layers3, Pencil, Plus, Store, X } from 'lucide-
 import { api, type Organization } from '../lib/auth';
 import { displayPrice, type Product } from './catalog';
 import { useStores } from './stores';
+import { ShopifyPublishDialog } from './shopify-publish-dialog';
 import './listings.css';
 
 type RegionalVariant = {
@@ -184,6 +185,7 @@ function ProductListings({
   });
   const [picked, setPicked] = useState<string[]>([]);
   const [modal, setModal] = useState<'assign' | { listing: Listing; edit: boolean } | null>(null);
+  const [publish, setPublish] = useState<Listing | null>(null);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [note, setNote] = useState('');
@@ -258,7 +260,7 @@ function ProductListings({
       <div className="listing-head">
         <div>
           <h2>Store drafts ({listings.length})</h2>
-          <p>{stores.data.simulation ? 'Simulation · ' : ''}No changes are published to Shopify.</p>
+          <p>Review each store draft before sending it to Shopify.</p>
         </div>
         {assignButton}
       </div>
@@ -320,11 +322,18 @@ function ProductListings({
                       Edit
                     </button>
                   )}
+                  {['OWNER', 'ADMIN'].includes(org.role) && stores.data.publishingEnabled &&
+                    stores.data.stores.some(s => s.id === l.storeId && !s.simulation && s.status === 'connected') && (
+                      <button onClick={() => setPublish(l)}>Send to Shopify</button>
+                    )}
                 </div>
               </article>
             );
           })
       )}
+      {publish && <ShopifyPublishDialog org={org.id} listingId={publish.id} storeId={publish.storeId}
+        revision={publish.desiredRevision} title={publish.title} domain={publish.domain}
+        close={() => setPublish(null)} />}
       {modal === 'assign' ? (
         <Modal name="Assign stores" close={close}>
           <p>

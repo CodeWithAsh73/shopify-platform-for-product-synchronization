@@ -12,6 +12,8 @@ import { createAuthenticator } from './auth.js';
 import { organizationsRouter } from './organizations.js';
 import { CatalogError, catalogRouter } from './catalog.js';
 import { storeRoutes } from './shopify/routes.js';
+import { liveStoreRoutes } from './shopify/live-stores.js';
+import { publishingRoutes, publishingWorker } from './shopify/publishing.js';
 import { devCheck } from './shopify/dev-check.js';
 import { createDevDraft } from './shopify/dev-draft.js';
 import { syncRoutes } from './sync/routes.js';
@@ -59,7 +61,10 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   app.post('/api/v1/internal/shopify/dev-draft', requireDatabase, createDevDraft(db, config));
   app.get('/api/v1/shopify/oauth/callback', requireDatabase, stores.callback);
   app.use('/api/v1/organizations/:id/stores', authenticate, requireDatabase, stores.router);
-  app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db,config.SHOPIFY_TRANSPORT==='mock'));
+  app.use('/api/v1/organizations/:id/live-stores', authenticate, requireDatabase, liveStoreRoutes(db, config));
+  app.use('/api/v1/organizations/:id/shopify-publishing', authenticate, requireDatabase, publishingRoutes(db, config));
+  app.use('/api/v1/internal/shopify-publishing', requireDatabase, publishingWorker(dispatchDb, config));
+  app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db,config.SHOPIFY_TRANSPORT==='mock', true));
   app.use('/api/v1/organizations', authenticate, requireDatabase, organizationsRouter(db));
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
     if (res.headersSent) { next(error); return; }

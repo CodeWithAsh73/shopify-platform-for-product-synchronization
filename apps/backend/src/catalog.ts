@@ -54,7 +54,7 @@ export async function recordChange(tx: Prisma.TransactionClient, product: Produc
   } });
   await tx.auditLog.create({ data: { organizationId: product.organizationId, actorId, action: type } });
 }
-export function catalogRouter(db: PrismaClient, simulation=true): Router {
+export function catalogRouter(db: PrismaClient, simulation=true, includeLive=false): Router {
   const router = Router({ mergeParams: true });
   router.use(async (req, res, next) => {
     const member = await findMembership(db, organizationId(req), req.identity!.userId);
@@ -64,7 +64,7 @@ export function catalogRouter(db: PrismaClient, simulation=true): Router {
     }
     next();
   });
-  router.use(listingRoutes(db,simulation));
+  router.use(listingRoutes(db,simulation,includeLive));
   router.get('/', async (req, res) => {
     const cursor = req.query.cursor;
     if (cursor !== undefined && !uuid.safeParse(cursor).success) throw new CatalogError(422, 'INVALID_CURSOR', 'Invalid cursor.');

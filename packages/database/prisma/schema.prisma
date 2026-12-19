@@ -181,6 +181,7 @@ model StoreOAuthAttempt {
 }
 
 model ProductListing {
+  shopifyDelivery ShopifyDelivery?
   localizationCandidates LocalizationCandidate[]
   pricingPolicy Json? @map("pricing_policy")
   verifiedSyncAt DateTime? @map("verified_sync_at") @db.Timestamptz(6)
@@ -205,6 +206,29 @@ model ProductListing {
   @@unique([organizationId,productId,id])
   @@index([organizationId,storeId], map: "listings_by_store")
   @@map("product_listings")
+}
+
+model ShopifyDelivery {
+  listingId       String @id @db.Uuid @map("listing_id")
+  organizationId String @db.Uuid @map("organization_id")
+  storeId        String @db.Uuid @map("store_id")
+  revision       Int
+  requestedBy    String @db.Uuid @map("requested_by")
+  publicationId  String? @map("publication_id")
+  state          String @default("PENDING")
+  dispatch       Int @default(0)
+  attempts       Int @default(0)
+  availableAt    DateTime @default(now()) @db.Timestamptz(6) @map("available_at")
+  leaseUntil     DateTime? @db.Timestamptz(6) @map("lease_until")
+  productGid     String? @map("product_gid")
+  createStarted  Boolean @default(false) @map("create_started")
+  variantMap     Json @default("{}") @map("variant_map")
+  result         String?
+  listing        ProductListing @relation(fields: [organizationId,storeId,listingId], references: [organizationId,storeId,id])
+  @@unique([organizationId,storeId,listingId])
+  @@unique([storeId,productGid])
+  @@index([state,availableAt])
+  @@map("shopify_deliveries")
 }
 
 model ListingPrice {

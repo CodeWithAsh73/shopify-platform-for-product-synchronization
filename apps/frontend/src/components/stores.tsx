@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, FlaskConical, Plus, RefreshCw, Store, X } from 'lucide-react';
 import { api, type Organization } from '../lib/auth';
+import { LiveStoreDialog } from './live-store-dialog';
 
 type Mode = 'oauth' | 'legacy' | 'manual' | 'client';
 type Shop = {
@@ -16,8 +17,9 @@ type Shop = {
   expiresAt: string | null;
   revision: number;
   scopes: string[];
+  simulation?: boolean;
 };
-type Data = { simulation: boolean; configured: boolean; legacyAvailable: boolean; stores: Shop[] };
+type Data = { simulation: boolean; configured: boolean; legacyAvailable: boolean; stores: Shop[]; liveConfigured?: boolean; publishingEnabled?: boolean };
 const methods = {
   oauth: 'OAuth · Auto-refresh',
   legacy: 'OAuth · Non-expiring (legacy)',
@@ -28,7 +30,15 @@ const path = (org: string) => '/organizations/' + org + '/stores';
 export function useStores(org?: string, user?: string) {
   return useQuery({
     queryKey: ['stores', user, org],
-    queryFn: () => api<Data>(path(org!)),
+    queryFn: async () => {
+      const [sim, live] = await Promise.all([
+        api<Data>(path(org!)),
+        api<{ configured: boolean; publishingEnabled: boolean; stores: Shop[] }>('/organizations/' + org + '/live-stores'),
+      ]);
+      return { ...sim, liveConfigured: live.configured, publishingEnabled: live.publishingEnabled,
+        stores: [...sim.stores.map(s => ({ ...s, simulation: sim.simulation })),
+          ...live.stores.map(s => ({ ...s, simulation: false }))] };
+    },
     enabled: !!org && !!user,
     retry: false,
     refetchInterval: 60000,
@@ -52,6 +62,7 @@ export function Stores({
   const [pending, setPending] = useState(false),
     [error, setError] = useState(''),
     [success, setSuccess] = useState(notice);
+  const [liveDialog, setLiveDialog] = useState<Shop | 'new' | null>(null);
   const manage = organization && ['OWNER', 'ADMIN'].includes(organization.role);
   const { simulation = true, configured = false, stores = [] } = query.data ?? {};
   const root = path(organization?.id ?? '');
@@ -125,7 +136,8 @@ export function Stores({
     )
       return;
     void run(async () => {
-      await api(root + '/' + shop.id + '/' + action, {
+      const shopRoot = shop.simulation ? root : '/organizations/' + organization!.id + '/live-stores';
+      await api(shopRoot + '/' + shop.id + '/' + action, {
         method: 'POST',
         body: JSON.stringify({ expectedRevision: shop.revision }),
       });
@@ -144,12 +156,19 @@ export function Stores({
           <h1>Stores</h1>
           <p>Manage Shopify connections for {organization?.name ?? 'your workspace'}.</p>
         </div>
+        <div className="row-actions">
+        {manage && query.data?.liveConfigured && (
+          <button className="primary" disabled={pending} onClick={() => setLiveDialog('new')}>
+            <Plus size={17} /> Connect live store
+          </button>
+        )}
         {manage && configured && (
           <button className="primary" disabled={pending} onClick={() => open('new')}>
             <Plus size={17} />
             Connect store
           </button>
         )}
+        </div>
       </div>
       {!organization ? (
         <section className="panel empty">
@@ -215,7 +234,7 @@ export function Stores({
                 </div>
                 <strong data-state={s.status}>
                   {s.status === 'connected'
-                    ? simulation
+                    ? s.simulation
                       ? 'Simulated'
                       : 'Connected'
                     : s.status === 'reconnect'
@@ -254,7 +273,7 @@ export function Stores({
               </dl>
               <div className="shop-tools">
                 <small>
-                  {s.status === 'connected' ? 'Product access verified' : 'Access inactive'} · Publishing off
+                  {s.status === 'connected' ? 'Product access verified' : 'Access inactive'} · {s.simulation ? 'Simulation' : 'Live store'}
                 </small>
                 {manage && configured && (
                   <div className="row-actions">
@@ -263,7 +282,7 @@ export function Stores({
                         <RefreshCw size={14} /> Verify
                       </button>
                     )}
-                    <button disabled={pending} onClick={() => open(s)}>
+                    <button disabled={pending} onClick={() => s.simulation ? open(s) : setLiveDialog(s)}>
                       Reconnect
                     </button>
                     {s.status !== 'disconnected' && (
@@ -371,6 +390,14 @@ export function Stores({
             </form>
           </div>
         </div>
+      )}
+      {liveDialog && organization && (
+        <LiveStoreDialog org={organization.id} shop={liveDialog} close={() => setLiveDialog(null)}
+          saved={async () => {
+            setLiveDialog(null);
+            setSuccess('Live store connection verified.');
+            await client.invalidateQueries({ queryKey: ['stores', userId, organization.id] });
+          }} />
       )}
     </>
   );

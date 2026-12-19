@@ -9,6 +9,7 @@ type Ticket = {
   revision: number;
   dispatch: number;
 };
+type LiveTicket = { organizationId: string; listingId: string; dispatch: number };
 export function startSync(
   connection: ReturnType<typeof createRedisConnection>,
   origin: string,
@@ -33,13 +34,23 @@ export function startSync(
     if (!r.ok) throw Error("Sync service unavailable");
     return r.json();
   }
-  const queue = new Queue<Ticket>(queueName, { connection });
-  const consumer = new Worker<Ticket>(
+  async function callLive(path: string, data: unknown) {
+    const r = await fetch(new URL('/api/v1/internal/shopify-publishing/' + path, origin), {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(150000),
+      headers: { Authorization: 'Bearer ' + secret, 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!r.ok) throw Error('Live delivery unavailable');
+    return r.json();
+  }
+  const queue = new Queue<Ticket | LiveTicket>(queueName, { connection });
+  const consumer = new Worker<Ticket | LiveTicket>(
     queueName,
     async (job) => {
-      if (job.name !== "project") throw Error("Unknown delivery");
       try {
-        await call("deliver", job.data);
+        if (job.name === 'project-live') await callLive('deliver', job.data);
+        else if (job.name === 'project') await call("deliver", job.data);
+        else throw Error("Unknown delivery");
       } catch {
         throw Error("Delivery not confirmed");
       }
@@ -54,6 +65,19 @@ export function startSync(
   let pending: Promise<void> | undefined;
   async function poll() {
     let wait = 30000;
+    try {
+      const { tickets } = (await callLive('claim', {})) as { tickets: LiveTicket[] };
+      if (tickets.length) {
+        await queue.addBulk(tickets.map(data => ({
+          name: 'project-live', data,
+          opts: { jobId: 'live-' + data.listingId + '-' + data.dispatch, attempts: 3,
+            backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: true, removeOnFail: true },
+        })));
+        wait = 5000;
+      }
+    } catch {
+      logger.warn('Live dispatch unavailable. Pending work will be recovered.');
+    }
     try {
       const { tickets } = (await call("claim", {})) as { tickets: Ticket[] };
       if (tickets.length) {

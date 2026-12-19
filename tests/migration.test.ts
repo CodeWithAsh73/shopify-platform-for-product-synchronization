@@ -41,6 +41,12 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219060000_regional_listings/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219070000_variant_edit_policy/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219080000_simulated_sync/migration.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219100000_shopify_owner_publishing/migration.sql', import.meta.url), 'utf8'));
+    const publishing = await db.query(`SELECT relname FROM pg_class WHERE relname='shopify_deliveries'
+      AND relrowsecurity AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('relay_api',oid,'DELETE')`);
+    expect(publishing.rows).toHaveLength(1);
     const privateTables = await db.query(`SELECT relname FROM pg_class WHERE relname IN
       ('sync_attempts','simulated_products') AND relrowsecurity
       AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')

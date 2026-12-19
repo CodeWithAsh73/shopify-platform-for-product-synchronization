@@ -59,3 +59,11 @@ Keep live Shopify writes disabled until a specific development store is explicit
 - General live synchronization and publication remain disabled. The private operation reconciles its existing intent on repeat calls.
 - Typecheck, lint, build, migration validation and 30 automated tests passed. No database migration was required.
 
+# Owner-managed Shopify publishing
+
+The dashboard supports encrypted live store credentials and an owner-approved
+Shopify delivery queue. See [the connection and publishing guide](17-owner-shopify-publishing.md).
+The development migration was approved, applied and reconciled with Prisma.
+Local tests use a fake Shopify transport. Live publication requires an owner
+request and has not been exercised against a merchant store in this milestone.
+
