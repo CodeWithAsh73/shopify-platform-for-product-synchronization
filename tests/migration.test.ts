@@ -36,6 +36,13 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
       AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
       AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')`);
     expect(locked.rows).toHaveLength(3);
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219060000_regional_listings/migration.sql', import.meta.url), 'utf8'));
+    const listingTables = await db.query(`SELECT relname FROM pg_class WHERE relname IN
+      ('product_listings','listing_prices','listing_versions') AND relrowsecurity
+      AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('relay_api',oid,'DELETE')`);
+    expect(listingTables.rows).toHaveLength(3);
     await db.exec('SET ROLE relay_api');
     await db.exec(`INSERT INTO stores (id,organization_id,domain,simulation,shop_gid,name,currency,mode,status,scopes,verified_at)
       VALUES ('99999999-9999-4999-8999-999999999999','22222222-2222-4222-8222-222222222222',
@@ -46,6 +53,28 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
       VALUES ('99999999-9999-4999-8999-999999999999','22222222-2222-4222-8222-222222222222')`);
     await expect(db.exec('UPDATE stores SET domain = domain')).rejects.toThrow();
     await expect(db.exec('DELETE FROM store_credentials WHERE false')).rejects.toThrow();
+    const org = '22222222-2222-4222-8222-222222222222';
+    const product = '66666666-6666-4666-8666-666666666666';
+    const listing = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const other = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    const store = '99999999-9999-4999-8999-999999999999';
+    const assign = (tenant: string) => `INSERT INTO product_listings(id,organization_id,product_id,store_id)
+       VALUES (gen_random_uuid(),'${tenant}','${product}','${store}')`;
+    await expect(db.exec(assign('55555555-5555-4555-8555-555555555555'))).rejects.toThrow();
+    await db.exec(`INSERT INTO product_listings(id,organization_id,product_id,store_id)
+       VALUES ('${listing}','${org}','${product}','${store}')`);
+    await expect(db.exec(assign(org))).rejects.toThrow();
+    await expect(db.exec("UPDATE product_listings SET publication_state='ACTIVE'")).rejects.toThrow();
+    expect((await db.query('SELECT publication_state,desired_revision,applied_revision FROM product_listings')).rows)
+      .toEqual([{publication_state:'DRAFT',desired_revision:1,applied_revision:0}]);
+    await db.exec(`INSERT INTO product_variants(id,organization_id,product_id,label,sku,price)
+      VALUES ('${other}','${org}','${product}','Default','SKU',10);
+      INSERT INTO listing_prices(organization_id,product_id,listing_id,variant_id,currency,price)
+      VALUES ('${org}','${product}','${listing}','${other}','USD',11.333333);
+      UPDATE product_variants SET price=12.5, label='Blue', sku='B' WHERE id='${other}'`);
+    await expect(db.exec('UPDATE listing_prices SET price=-1')).rejects.toThrow();
+    await expect(db.exec('UPDATE listing_versions SET revision=2')).rejects.toThrow();
+    expect((await db.query('SELECT price::text as price FROM listing_prices')).rows).toEqual([{price:'11.333333'}]);
     expect((await db.query('SELECT id FROM products')).rows).toHaveLength(1);
     await db.exec("UPDATE products SET title = 'Revised', revision = revision + 1");
     expect((await db.query('SELECT revision FROM products')).rows).toEqual([{ revision: 2 }]);
@@ -54,5 +83,5 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await expect(db.exec('DELETE FROM products WHERE false')).rejects.toThrow();
     await expect(db.exec('SELECT * FROM pg_authid')).rejects.toThrow();
   } finally { await db.close(); }
-}, 30000);
+}, 120000);
 

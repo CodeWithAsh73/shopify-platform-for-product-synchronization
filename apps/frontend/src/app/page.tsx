@@ -4,12 +4,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Activity, ArrowRight, Boxes, Building2, ChevronDown, CircleHelp, CircleUserRound, ClipboardList, Globe2, LayoutDashboard, Layers3, LogOut, Package, Plus, Settings2, ShieldCheck, Store, X } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { api, apiBase, supabase, type Organization } from '../lib/auth';
-import { Catalog } from '../components/catalog';
+import { Catalog,type Product } from '../components/catalog';
+import { Listings } from '../components/listings';
 import { Stores, useStores } from '../components/stores';
 
-type View = 'overview' | 'workspace' | 'catalog' | 'stores';
+type View = 'overview' | 'workspace' | 'catalog' | 'stores' | 'listings';
 const planned = [
-  { icon: Layers3, label: 'Regional listings', detail: 'Localized content and prices' },
   { icon: Activity, label: 'Synchronization', detail: 'Store jobs and activity' },
 ];
 
@@ -18,6 +18,7 @@ export default function Home() {
   const [authReady, setAuthReady] = useState(false);
   const [selected, setSelected] = useState('');
   const [view, setView] = useState<View>('overview');
+  const [regional,setRegional]=useState<{org:string;product:Product}|null>(null);
   const [dialog, setDialog] = useState<'auth' | 'workspace' | null>(null);
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function Home() {
     void supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
     const { data } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next); setAuthReady(true);
-      if (!next) { setSelected(''); queryClient.clear(); }
+      if (!next) { setSelected(''); setRegional(null); queryClient.clear(); }
     });
     return () => data.subscription.unsubscribe();
   }, [queryClient]);
@@ -93,13 +94,14 @@ export default function Home() {
         <button className={'nav-item ' + (view === 'overview' ? 'active' : '')} onClick={() => setView('overview')}><LayoutDashboard size={19}/> Overview</button>
         <button className={'nav-item ' + (view === 'catalog' ? 'active' : '')} onClick={() => setView('catalog')}><Package size={19}/> Catalog</button>
         <button className={'nav-item ' + (view === 'stores' ? 'active' : '')} onClick={() => {setStoreNotice('');setView('stores')}}><Store size={19}/> Stores</button>
+        <button className={'nav-item ' + (view === 'listings' ? 'active' : '')} onClick={() => { setRegional(null);setView('listings'); }}><Layers3 size={19}/> Regional listings</button>
         {planned.map(({ icon: Icon, label }) => <div className="nav-item planned" key={label}><Icon size={19}/>{label}<span className="soon-dot"/></div>)}
         <button className={'nav-item ' + (view === 'workspace' ? 'active' : '')} onClick={() => setView('workspace')}><Settings2 size={19}/> Workspace settings</button>
       </nav>
       <div className="side-footer"><span className="footer-icon"><ShieldCheck size={19}/></span><div>Tenant isolation<small>Workspace security</small></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{view === 'overview' ? 'Overview' : view === 'catalog' ? 'Catalog' : view === 'stores' ? 'Stores' : 'Settings'}</strong></div>
+      <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{view === 'overview' ? 'Overview' : view === 'catalog' ? 'Catalog' : view === 'stores' ? 'Stores' : view==='listings'?'Regional listings':'Settings'}</strong></div>
         <div className="top-actions"><span className={'connection ' + (health.isSuccess ? 'online' : '')}><i/>{health.isSuccess ? 'API online' : health.isPending ? 'Checking API' : 'API offline'}</span>
           {session ? <button className="account" onClick={() => void signOut()} title="Sign out"><LogOut size={17}/> Sign out</button>
             : <button className="account" onClick={() => setDialog('auth')}><CircleUserRound size={18}/> Sign in</button>}</div>
@@ -133,7 +135,8 @@ export default function Home() {
               <div className="notice"><CircleHelp size={18}/><span>{supabase ? 'Workspace access is verified by the API.' : 'Configure Supabase in the root .env to enable sign-in.'}</span></div>
             </section>
           </div>
-        </> : view === 'stores' ? <Stores key={current?.id ?? 'none'} organization={current} userId={session?.user.id} notice={storeNotice} onSetup={()=>setDialog(session?'workspace':'auth')}/> : view === 'catalog' ? <Catalog key={current?.id ?? 'none'} organization={current} userId={session?.user.id} onSetup={() => setDialog(session ? 'workspace' : 'auth')}/> : <>
+        </> : view==='listings'? <Listings key={current?.id??'none'} organization={current} userId={session?.user.id} initial={regional&&regional.org===current?.id?regional.product:undefined} onCatalog={()=>setView('catalog')} onStores={()=>setView('stores')} onSetup={()=>setDialog(session?'workspace':'auth')}/>
+        : view === 'stores' ? <Stores key={current?.id ?? 'none'} organization={current} userId={session?.user.id} notice={storeNotice} onSetup={()=>setDialog(session?'workspace':'auth')}/> : view === 'catalog' ? <Catalog key={current?.id ?? 'none'} organization={current} userId={session?.user.id} onListings={product=>{if(current)setRegional({org:current.id,product});setView('listings')}} onSetup={() => setDialog(session ? 'workspace' : 'auth')}/> : <>
           <div className="page-heading"><div><div className="eyebrow"><span/> WORKSPACE</div><h1>Workspace settings</h1><p>Review the organization selected for this session.</p></div>
             <button className="primary" onClick={() => setDialog(session ? 'workspace' : 'auth')}><Plus size={18}/> Create workspace</button></div>
           <section className="panel settings-panel"><h2>Organization details</h2>

@@ -49,7 +49,7 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
   app.get('/api/v1/shopify/oauth/callback', requireDatabase, stores.callback);
   app.use('/api/v1/organizations/:id/stores', authenticate, requireDatabase, stores.router);
-  app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db));
+  app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db,config.SHOPIFY_TRANSPORT==='mock'));
   app.use('/api/v1/organizations', authenticate, requireDatabase, organizationsRouter(db));
   const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, next) => {
     if (res.headersSent) { next(error); return; }

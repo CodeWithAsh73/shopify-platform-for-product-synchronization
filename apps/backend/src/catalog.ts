@@ -4,9 +4,10 @@ import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@relay/database';
 import { findMembership } from './organizations.js';
 
-export class CatalogError extends Error {
-  constructor(public status: number, public code: string, message: string) { super(message); }
-}
+import { CatalogError } from './catalog-error.js';
+import { listingRoutes, propagate } from './listings.js';
+import { changeVariants } from './variants.js';
+export { CatalogError };
 const uuid = z.string().uuid();
 function organizationId(req: Request): string {
   const id = req.params['id'];
@@ -29,6 +30,7 @@ const editProduct = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(10000),
   expectedRevision: z.number().int().positive(),
+  variants: z.array(variant.extend({id:uuid.optional()})).min(1).max(100).optional(),
 }).strict();
 const archiveProduct = z.object({ expectedRevision: z.number().int().positive() }).strict();
 type ProductWithVariants = Prisma.ProductGetPayload<{ include: { variants: true } }>;
@@ -52,7 +54,7 @@ async function recordChange(tx: Prisma.TransactionClient, product: ProductWithVa
   } });
   await tx.auditLog.create({ data: { organizationId: product.organizationId, actorId, action: type } });
 }
-export function catalogRouter(db: PrismaClient): Router {
+export function catalogRouter(db: PrismaClient, simulation=true): Router {
   const router = Router({ mergeParams: true });
   router.use(async (req, res, next) => {
     const member = await findMembership(db, organizationId(req), req.identity!.userId);
@@ -62,12 +64,13 @@ export function catalogRouter(db: PrismaClient): Router {
     }
     next();
   });
+  router.use(listingRoutes(db,simulation));
   router.get('/', async (req, res) => {
     const cursor = req.query.cursor;
     if (cursor !== undefined && !uuid.safeParse(cursor).success) throw new CatalogError(422, 'INVALID_CURSOR', 'Invalid cursor.');
     const products = await db.product.findMany({
       where: { organizationId: organizationId(req), archivedAt: null, ...(typeof cursor === 'string' ? { id: { gt: cursor } } : {}) },
-      orderBy: { id: 'asc' }, take: 51, include: { variants: true },
+      orderBy: { id: 'asc' }, take: 51, include: { variants: {orderBy:{id:'asc'}} },
     });
     const page = products.slice(0, 50);
     res.json({ products: page.map(snapshot), nextCursor: products.length > 50 ? page.at(-1)!.id : null });
@@ -106,22 +109,25 @@ export function catalogRouter(db: PrismaClient): Router {
     }
   });
   async function change(orgId: string, productId: string, revision: number, actorId: string,
-    values: { title?: string; description?: string; archivedAt?: Date }, type: string) {
+    values: { title?: string; description?: string; archivedAt?: Date; variants?: z.infer<typeof editProduct>['variants'] }, type: string) {
     if (!uuid.safeParse(productId).success) throw new CatalogError(404, 'NOT_FOUND', 'Product not found.');
+    const {variants,...fields}=values;
     return db.$transaction(async tx => {
       const result = await tx.product.updateMany({
         where: { organizationId: orgId, id: productId, revision, archivedAt: null },
-        data: { ...values, revision: { increment: 1 } },
+        data: { ...fields, revision: { increment: 1 } },
       });
       if (!result.count) {
         const found = await tx.product.findFirst({ where: { organizationId: orgId, id: productId } });
         throw new CatalogError(found ? 409 : 404, found ? 'REVISION_CONFLICT' : 'NOT_FOUND',
           found ? 'Product changed or was archived. Reload before editing.' : 'Product not found.');
       }
-      const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: true } });
+      if(variants)await changeVariants(tx,orgId,productId,variants);
+      const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: {orderBy:{id:'asc'}} } });
       await recordChange(tx, product, actorId, type);
+      await propagate(tx,product,actorId);
       return snapshot(product);
-    });
+    },{timeout:30000});
   }
   router.patch('/:productId', async (req, res) => {
     const input = editProduct.safeParse(req.body);

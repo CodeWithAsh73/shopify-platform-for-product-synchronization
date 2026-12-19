@@ -1,0 +1,224 @@
+.dialog.product-dialog {
+  width: min(660px, 100%);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.variant-heading,
+.listing-head,
+.listing-picker,
+.draft-actions,
+.store-choice,
+.price-line,
+.listing-dialog .override {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.variant-heading,
+.listing-head,
+.price-line {
+  justify-content: space-between;
+}
+.variant-heading .text-action,
+.regional .text-action {
+  margin: 0;
+}
+.variant-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  min-width: 0;
+}
+.variant-row label,
+.variant-row input,
+.listing-picker label,
+.listing-picker select,
+.draft > * {
+  min-width: 0;
+}
+.variant-row button {
+  margin-bottom: 10px;
+}
+.regional {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.listing-picker label {
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.listing-picker select {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  margin-top: 5px;
+  padding: 8px 10px;
+  background: #f7fafb;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.regional small,
+.listing-dialog small,
+.regional p,
+.listing-dialog p {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.draft {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr auto auto;
+  align-items: center;
+  gap: 20px;
+  border-top: 1px solid var(--line);
+  padding: 20px 0 4px;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.draft-state {
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: #fff3df;
+  color: #86510c;
+  width: fit-content;
+  font-size: 12px;
+  font-weight: 600;
+}
+.draft-state[data-state='Draft'] {
+  background: #e2f5f1;
+  color: #14635c;
+}
+.draft-actions button:not(.primary),
+.listing-head button:not(.primary) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--teal);
+  background: transparent;
+  border: 0;
+  font-weight: 600;
+  padding: 6px 0;
+}
+.listing-dialog {
+  width: min(570px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  border: none;
+  color: var(--ink);
+  margin: auto;
+  padding: 26px;
+  border-radius: 16px;
+  box-shadow: 0 18px 60px #10233129;
+  overflow-wrap: anywhere;
+}
+.listing-dialog::backdrop {
+  background: #10233188;
+}
+.listing-dialog .listing-head {
+  margin-bottom: 14px;
+}
+.listing-dialog .text-action {
+  margin: 14px 0;
+}
+.listing-dialog .store-choice,
+.price-line {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  cursor: pointer;
+}
+.store-choice strong,
+.price-line > div {
+  flex: 1;
+  min-width: 0;
+}
+.listing-dialog input[type='checkbox'] {
+  appearance: auto;
+  accent-color: var(--teal);
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  flex-shrink: 0;
+}
+.listing-dialog .override {
+  flex-direction: row;
+  cursor: pointer;
+  font-weight: 600;
+  gap: 8px;
+}
+.listing-dialog .price-line {
+  flex-wrap: wrap;
+  cursor: default;
+  padding: 10px 0;
+}
+.listing-dialog .regional-price {
+  width: 128px;
+}
+.listing-dialog .draft-meta,
+.listing-dialog .inherit {
+  padding: 10px 12px;
+  background: var(--canvas);
+  border-radius: 8px;
+}
+.listing-dialog .inherit {
+  max-height: 100px;
+  overflow: auto;
+}
+.draft-preview h2 {
+  margin: 10px 0;
+}
+.draft-preview p {
+  margin-bottom: 18px;
+  white-space: pre-wrap;
+}
+.listing-dialog .draft-actions {
+  justify-content: space-between;
+}
+.listing-dialog .error {
+  color: #9f2d37;
+}
+@media (max-width: 1050px) {
+  .draft {
+    grid-template-columns: 1fr 1fr;
+  }
+  .listing-head,
+  .listing-picker {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 650px) {
+  .draft {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .listing-picker small {
+    width: 100%;
+  }
+  .variant-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .variant-row label:first-child {
+    grid-column: 1/-1;
+  }
+  .listing-dialog {
+    padding: 18px;
+  }
+  .listing-dialog .price-line > div {
+    flex-basis: 100%;
+  }
+  .listing-dialog .primary {
+    width: auto;
+  }
+  .listing-head {
+    align-items: flex-start;
+  }
+  .listing-picker .panel-icon {
+    display: none;
+  }
+}

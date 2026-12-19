@@ -66,6 +66,7 @@ it('records catalog revisions and outbox events together and rejects stale edits
   };
   const tx = {
     product,
+    productListing: { updateMany: async () => ({count:0}) },
     organization: { findUniqueOrThrow: async () => ({ baseCurrency: 'USD' }) },
     productVersion: { create: async ({ data }: { data: unknown }) => { versions.push(data); } },
     outboxEvent: { create: async ({ data }: { data: unknown }) => { events.push(data); } },

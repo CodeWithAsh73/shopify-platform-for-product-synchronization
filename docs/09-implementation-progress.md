@@ -10,7 +10,7 @@ Supabase JWTs are verified against the configured project's JWKS, including issu
 
 ## Catalog
 
-The initial catalog supports creation with variants, title and description edits, archival, optimistic revision checks, idempotent creation, and cursor pagination. Product changes, version snapshots, audit entries and outbox events commit together. Prices use PostgreSQL decimal values. The UI currently creates one default variant and edits central text. Variant editing and regional listing management remain planned.
+The initial catalog supports creation with variants, title and description edits, archival, optimistic revision checks, idempotent creation, and cursor pagination. Product changes, version snapshots, audit entries and outbox events commit together. Prices use PostgreSQL decimal values. The UI supports multiple variants, SKU and price editing, and store-specific drafts.
 
 ## Verification and limitations
 
@@ -30,11 +30,14 @@ The original three Prisma migration checksums match the checked-in files. See th
 
 The [Stores workflow](13-shopify-connections.md) includes mock authorization, encrypted grants, eligibility controls, scheduled renewal and reconnect handling. The fourth application migration was applied on Dev and reconciled. No live Shopify store was used.
 
+## Regional listings
+
+The [regional editor](14-regional-listings.md) supports assignments, local title and description overrides, per-variant pricing, draft previews and pause controls. The fifth application migration was tested, applied to Dev and recorded in Prisma. Central edits advance listing versions without deleting omitted variants or overwriting local choices.
+
 ## Next work
 
-1. Add listing assignments, overrides and variant editing.
-2. Implement the outbox relay, version-aware synchronization, retries and reconciliation.
-3. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
+1. Implement the outbox relay, version-aware synchronization, retries and reconciliation.
+2. Add deterministic regional pricing, approved localization and the remaining dashboard screens.
 
 Keep live Shopify writes disabled until a specific development store is explicitly authorized.
 

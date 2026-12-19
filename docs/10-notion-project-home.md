@@ -4,7 +4,7 @@
 
 A multi-tenant product information platform for independent Shopify stores. PostgreSQL owns the central catalog and regional overrides. Store synchronization is planned as asynchronous, version-aware delivery.
 
-**Stage:** Foundation and initial catalog implemented. Supabase Dev is provisioned and migrated. The dashboard and Express API are deployed on Vercel. PostgreSQL and Redis are connected. A Vercel daemon processes health jobs.
+**Stage:** Catalog and regional drafts implemented. Supabase Dev is provisioned and migrated. The dashboard and Express API are deployed on Vercel. PostgreSQL and Redis are connected. A Vercel daemon processes health jobs.
 
 **Repository:** [Public GitHub repository](https://github.com/CodeWithAsh73/shopify-platform-for-product-synchronization)
 
@@ -13,18 +13,19 @@ A multi-tenant product information platform for independent Shopify stores. Post
 - Next.js dashboard, Express API, separate BullMQ worker and pnpm/Turborepo workspace.
 - Supabase JWT verification, organization creation and tenant-scoped catalog access.
 - Catalog creation, text edits, archiving, initial variants, revision snapshots and transactional outbox records.
-- Local migration validation, typecheck, lint, 7 automated tests and production build.
+- Local migration validation, typecheck, lint, automated tests and production build.
 - Public GitHub repository and CI configuration.
 - [Vercel frontend](https://frontend-738e.vercel.app) and [Express API](https://backend-orpin-omega-76.vercel.app/health/live) deploy automatically from GitHub. Browser preflight and unauthenticated access checks passed.
-- Supabase Catalog Relay Dev provisioned in Mumbai. All three migrations applied and RLS and browser-role grants verified.
+- Supabase Catalog Relay Dev provisioned in Mumbai. All five Catalog Relay migrations applied and RLS and browser-role grants verified.
 - The API passed readiness with PostgreSQL and Redis. The worker processed a health job.
 - Hosted sign-in, role checks, cross-tenant isolation and all three catalog revisions verified. Prisma history reconciled.
 - Private Notion project home, tracker and document library verified.
 
+- Simulated Shopify onboarding and automatic renewal for expiring credentials.
+- [Regional listings](14-regional-listings.md), preview, local overrides and variant editing.
+
 ## Future work
 
-- Implement Shopify onboarding with encrypted credentials, OAuth state validation and fake transport tests.
-- Add regional listing assignments, overrides and variant editing.
 - Dispatch outbox events, implement synchronization, retries and reconciliation.
 - Add regional pricing and localization with approvals.
 - Review the Hobby daemon quota before relying on continuous processing.
@@ -51,5 +52,5 @@ Keep Shopify writes disabled until an authorized development shop is identified.
 
 ## Next review
 
-Review Shopify onboarding and fake transport coverage before connecting any store. Task details are in the accompanying task import file.
+Plan the outbox relay and fake Shopify delivery checks. Task details are in the accompanying task import file.
 

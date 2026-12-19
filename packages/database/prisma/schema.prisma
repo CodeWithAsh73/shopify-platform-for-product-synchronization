@@ -68,6 +68,7 @@ model Product {
   organization    Organization     @relation(fields: [organizationId], references: [id])
   variants        ProductVariant[]
   versions        ProductVersion[]
+  listings        ProductListing[]
   @@unique([organizationId, id])
   @@unique([organizationId, createKey])
   @@index([organizationId, createdAt, id])
@@ -83,6 +84,8 @@ model ProductVariant {
   price          Decimal @db.Decimal(20, 6)
   product        Product @relation(fields: [organizationId, productId], references: [organizationId, id])
   @@unique([productId, label])
+  @@unique([organizationId, productId, id], map: "variant_tenant_product_id")
+  regionalPrices ListingPrice[]
   @@index([organizationId, productId])
   @@map("product_variants")
 }
@@ -132,6 +135,7 @@ model Store {
   revision       Int @default(1)
   organization   Organization @relation(fields: [organizationId], references: [id])
   credentials    StoreCredential[]
+  listings       ProductListing[]
   @@unique([organizationId, id])
   @@unique([organizationId, domain, simulation])
   @@map("stores")
@@ -164,5 +168,55 @@ model StoreOAuthAttempt {
   @@index([expiresAt], map: "store_oauth_attempts_expires")
   @@index([organizationId, userId], map: "store_oauth_attempts_member")
   @@map("store_oauth_attempts")
+}
+
+model ProductListing {
+  id                  String @id @default(uuid()) @db.Uuid
+  organizationId      String @db.Uuid @map("organization_id")
+  productId           String @db.Uuid @map("product_id")
+  storeId             String @db.Uuid @map("store_id")
+  enabled             Boolean @default(true)
+  publicationState    String @default("DRAFT") @map("publication_state")
+  desiredRevision     Int @default(1) @map("desired_revision")
+  appliedRevision     Int @default(0) @map("applied_revision")
+  titleOverride       String? @map("title_override")
+  descriptionOverride String? @map("description_override")
+  updatedAt           DateTime @default(now()) @updatedAt @db.Timestamptz(6) @map("updated_at")
+  product             Product @relation(fields: [organizationId,productId], references: [organizationId,id])
+  store               Store @relation(fields: [organizationId,storeId], references: [organizationId,id])
+  prices              ListingPrice[]
+  versions            ListingVersion[]
+  @@unique([organizationId,productId,storeId])
+  @@unique([organizationId,productId,id])
+  @@index([organizationId,storeId], map: "listings_by_store")
+  @@map("product_listings")
+}
+
+model ListingPrice {
+  organizationId String @db.Uuid @map("organization_id")
+  productId      String @db.Uuid @map("product_id")
+  listingId      String @db.Uuid @map("listing_id")
+  variantId      String @db.Uuid @map("variant_id")
+  currency       String @db.VarChar(3)
+  price          Decimal? @db.Decimal(20,6)
+  listing        ProductListing @relation(fields: [organizationId,productId,listingId], references: [organizationId,productId,id])
+  variant        ProductVariant @relation(fields: [organizationId,productId,variantId], references: [organizationId,productId,id])
+  @@id([listingId,variantId])
+  @@index([organizationId,productId,variantId], map:"prices_by_variant")
+  @@map("listing_prices")
+}
+
+model ListingVersion {
+  organizationId  String @db.Uuid @map("organization_id")
+  productId       String @db.Uuid @map("product_id")
+  listingId       String @db.Uuid @map("listing_id")
+  revision        Int
+  productRevision Int @map("product_revision")
+  actorId         String @db.Uuid @map("actor_id")
+  snapshot        Json
+  createdAt       DateTime @default(now()) @db.Timestamptz(6) @map("created_at")
+  listing         ProductListing @relation(fields: [organizationId,productId,listingId], references: [organizationId,productId,id])
+  @@id([listingId,revision])
+  @@map("listing_versions")
 }
 
