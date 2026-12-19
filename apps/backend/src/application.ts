@@ -61,7 +61,9 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
     if (typeof error === 'object' && error !== null && 'type' in error && error.type === 'entity.parse.failed') {
       res.status(400).json({ code: 'INVALID_JSON', message: 'Invalid JSON.' }); return;
     }
-    logger.error({ event: 'request_failed' }, 'Request failed');
+    const code = error instanceof Error && 'code' in error && typeof error.code === 'string'
+      && /^P[0-9]{4}$/.test(error.code) ? error.code : undefined;
+    logger.error({ event: 'request_failed', code }, 'Request failed');
     res.status(500).json({ code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' });
   };
   app.use(errorHandler);

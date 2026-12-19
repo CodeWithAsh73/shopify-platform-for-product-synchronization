@@ -29,6 +29,8 @@ Both actions return HTTP 202 when accepted and create audit entries. Refresh whe
 
 ## Limits
 
+The API allows up to 12 seconds to acquire a transaction slot when user saves overlap with simultaneous worker deliveries. Database errors log the Prisma code where available. Requests never include credentials or product contents in the queue.
+
 GitHub Actions runs a separate Redis 7 service for the two-store worker test. To run it locally, set `RELAY_TEST_REDIS_URL` to a disposable Redis service before running `pnpm test`. It uses a unique queue name and the private Express routes with an in-memory database. The regular suite runs without Redis.
 
 This milestone handles simulated store drafts only. Live Shopify product mutations, external media transfer, webhook handling, inventory and publication remain outside the delivery path. A real adapter will need separate authorization, external requests outside transactions, and independent remote readback. Only the standalone server can host sockets. This dashboard uses HTTP polling on Vercel.
