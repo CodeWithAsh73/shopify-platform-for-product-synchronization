@@ -48,3 +48,19 @@ protects the check. It requests a client-credentials grant and verifies the
 shop identity and product scope. The token is never returned or persisted.
 Shopify requires the app and store to belong to the same Shopify organization
 for this grant. A successful check does not enable live synchronization.
+
+## One-time development draft
+
+The private development draft operation targets only `3dproductt.myshopify.com`
+and the workspace configured in `SHOPIFY_DEV_ORG_ID`. It creates a central
+draft with Small and Large variants, records the listing and a durable intent,
+and creates an unpublished Shopify draft. The operation verifies the Shopify
+product, option values, prices and SKUs by reading them back. The verified
+product and variant IDs are recorded in an immutable outbox record.
+
+The endpoint requires the private backend credential and an owner in the
+configured workspace. Repeated calls reconcile the existing intent by handle
+and identity metafield. An unconfirmed create never triggers another create.
+Review an unresolved intent manually. This operation does not enable general
+live synchronization or publication. The worker continues to process
+simulated listings only.

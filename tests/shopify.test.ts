@@ -6,6 +6,24 @@ import { hash, nonce, shopDomain, start, vault, verifyCallback } from '../apps/b
 import { provider } from '../apps/backend/src/shopify/provider.js';
 import { authorize, connections } from '../apps/backend/src/shopify/connections.js';
 import { devConfig, DEV_SHOP, devCheck } from '../apps/backend/src/shopify/dev-check.js';
+import { verifyDraft, createDevDraft } from '../apps/backend/src/shopify/dev-draft.js';
+
+it('verifies only the expected development draft and rejects unauthenticated writes', async () => {
+  const id = randomUUID();
+  const draft = {
+    id: 'gid://shopify/Product/1', title: 'Catalog Relay Dev Test T-Shirt', status: 'DRAFT',
+    handle: 'catalog-relay-dev-' + id, metafield: { value: id },
+    variants: { nodes: [
+      { id: 'gid://shopify/ProductVariant/1', sku: 'CR-DEV-TEE-S', price: '19.00', selectedOptions: [{ name: 'Size', value: 'Small' }] },
+      { id: 'gid://shopify/ProductVariant/2', sku: 'CR-DEV-TEE-L', price: '22.00', selectedOptions: [{ name: 'Size', value: 'Large' }] },
+    ] },
+  };
+  expect(verifyDraft(draft, id)).toBe(true);
+  expect(verifyDraft({ ...draft, status: 'ACTIVE' }, id)).toBe(false);
+  expect(verifyDraft(draft, randomUUID())).toBe(false);
+  const handler = createDevDraft({} as PrismaClient, c) as (req: unknown, res: unknown) => Promise<void>;
+  await expect(handler({ get: () => '' }, {})).rejects.toMatchObject({ status: 401 });
+});
 
 it('isolates the named development app configuration from simulated transport', async () => {
   const config = readServerConfig({ SHOPIFY_DEV_CLIENT_KEY: 'test-key', SHOPIFY_DEV_CLIENT_SECRECT: 'test-secret' });

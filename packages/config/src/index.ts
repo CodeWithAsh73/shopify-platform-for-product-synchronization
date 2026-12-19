@@ -28,6 +28,7 @@ const serverSchema = z.object({
   SHOPIFY_CLIENT_SECRET: z.string().min(1).optional(),
   SHOPIFY_DEV_CLIENT_KEY: z.string().min(1).optional(),
   SHOPIFY_DEV_CLIENT_SECRECT: z.string().min(1).optional(),
+  SHOPIFY_DEV_ORG_ID: z.string().uuid().optional(),
   SHOPIFY_CALLBACK_URL: z.string().url().optional(),
   SHOPIFY_OWNED_DOMAIN: z.string().optional(),
   SHOPIFY_OWNED_ORG: z.string().uuid().optional(),

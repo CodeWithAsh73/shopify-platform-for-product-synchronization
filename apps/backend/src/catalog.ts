@@ -42,7 +42,7 @@ function snapshot(product: ProductWithVariants) {
     variants: product.variants.map(v => ({ id: v.id, label: v.label, sku: v.sku, price: v.price.toFixed(6) })),
   };
 }
-async function recordChange(tx: Prisma.TransactionClient, product: ProductWithVariants, actorId: string, type: string) {
+export async function recordChange(tx: Prisma.TransactionClient, product: ProductWithVariants, actorId: string, type: string) {
   await tx.productVersion.create({ data: {
     organizationId: product.organizationId, productId: product.id, revision: product.revision,
     actorId, snapshot: snapshot(product),

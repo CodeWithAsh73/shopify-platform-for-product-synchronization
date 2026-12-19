@@ -13,6 +13,7 @@ import { organizationsRouter } from './organizations.js';
 import { CatalogError, catalogRouter } from './catalog.js';
 import { storeRoutes } from './shopify/routes.js';
 import { devCheck } from './shopify/dev-check.js';
+import { createDevDraft } from './shopify/dev-draft.js';
 import { syncRoutes } from './sync/routes.js';
 import { regionalRoutes } from './regional/routes.js';
 
@@ -55,6 +56,7 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   app.use('/api/v1/organizations/:id/regional', authenticate, requireDatabase, regionalRoutes(db, config.SHOPIFY_TRANSPORT === 'mock'));
   app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
   app.post('/api/v1/internal/shopify/dev-check', devCheck(config));
+  app.post('/api/v1/internal/shopify/dev-draft', requireDatabase, createDevDraft(db, config));
   app.get('/api/v1/shopify/oauth/callback', requireDatabase, stores.callback);
   app.use('/api/v1/organizations/:id/stores', authenticate, requireDatabase, stores.router);
   app.use('/api/v1/organizations/:id/products', authenticate, requireDatabase, catalogRouter(db,config.SHOPIFY_TRANSPORT==='mock'));
