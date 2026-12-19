@@ -2,6 +2,7 @@ import { loadWorkspaceEnv, readServerConfig } from '@relay/config';
 import { createRedisConnection, QUEUE_NAMES } from '@relay/queue';
 import { Worker } from 'bullmq';
 import pino from 'pino';
+import { startSync } from './sync.js';
 
 loadWorkspaceEnv();
 const config = readServerConfig();
@@ -36,6 +37,8 @@ if (!config.REDIS_URL) {
   let timer: NodeJS.Timeout | undefined;
   const origin = config.SHOPIFY_REFRESH_ORIGIN;
   const secret = config.SHOPIFY_REFRESH_SECRET;
+  const stopSync = origin && secret && config.SHOPIFY_TRANSPORT === 'mock' && config.LIVE_SHOPIFY_WRITES === 'false'
+    ? startSync(connection, origin, secret, logger) : undefined;
   if (origin && secret) {
     const endpoint = new URL('/api/v1/internal/shopify/refresh', origin);
     if (endpoint.protocol !== 'https:' && endpoint.hostname !== 'localhost')
@@ -65,7 +68,7 @@ if (!config.REDIS_URL) {
     if (stopping) return;
     stopping = true;
     clearTimeout(timer);
-    await worker.close();
+    await Promise.all([worker.close(), stopSync?.()]);
     connection.disconnect();
   };
   process.once('SIGTERM', () => {

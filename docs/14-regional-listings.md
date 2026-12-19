@@ -27,4 +27,4 @@ Variant updates require a matching organization ID and product ID in transaction
 
 The product row serializes assignments and regional edits with central changes. Unique constraints prevent duplicate destinations. Composite foreign keys keep price references inside the listing's product and tenant. A product change advances each assigned draft. The transaction records immutable snapshots, audit entries and outbox events using listing ID and desired revision as the event identity. Archiving disables the drafts. The API cannot delete variants or change publication state.
 
-The outbox dispatcher and Shopify synchronization are separate work. An applied revision of zero means no confirmed downstream application. A future worker must recheck the active tenant, transport, connection, listing state, latest revision, price readiness and publication approval before delivery.
+The [synchronization dashboard](15-simulated-sync.md) tracks delivery to simulated stores. An applied revision of zero means no confirmed downstream application. The worker can verify a simulated draft without publishing it. Live Shopify delivery remains disabled.

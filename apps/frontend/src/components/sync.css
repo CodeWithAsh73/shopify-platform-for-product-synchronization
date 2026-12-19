@@ -1,0 +1,132 @@
+.sync-panel {
+  background: white;
+  border: 1px solid #dde6eb;
+  border-radius: 14px;
+  box-shadow: 0 3px 7px #19364605;
+  overflow: hidden;
+}
+.sync-bar,
+.sync-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.sync-bar {
+  padding: 20px 22px;
+  justify-content: space-between;
+}
+.sync-bar h2 {
+  font-size: 17px;
+  margin: 0;
+}
+.sync-panel small,
+.sync-panel p {
+  display: block;
+  color: var(--muted);
+  margin: 5px 0 0;
+  line-height: 1.55;
+}
+.sync-job {
+  border-top: 1px solid #e5ebef;
+  overflow-wrap: anywhere;
+}
+.sync-job summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 2fr) minmax(120px, 1fr) minmax(
+      155px,
+      1fr
+    ) 20px;
+  gap: 14px;
+  padding: 17px 22px;
+  cursor: pointer;
+  list-style: none;
+}
+.sync-job summary::-webkit-details-marker {
+  display: none;
+}
+.sync-job[open] summary,
+.sync-job summary:hover {
+  background: #f6fafb;
+}
+.sync-job summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: -3px;
+}
+.sync-job[open] summary svg {
+  transform: rotate(180deg);
+}
+.sync-state {
+  display: inline-block;
+  background: #eef2f5;
+  border-radius: 16px;
+  padding: 4px 10px;
+  font-weight: 650;
+  font-size: 12px;
+}
+.sync-state[data-tone="ok"] {
+  background: #dcf5e9;
+  color: #176046;
+}
+.sync-state[data-tone="warn"] {
+  background: #fff0e1;
+  color: #964523;
+}
+.sync-state[data-tone="busy"] {
+  background: #e6f0ff;
+  color: #285e96;
+}
+.sync-detail {
+  border-left: 3px solid var(--teal);
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  font-size: 13px;
+}
+.sync-controls {
+  margin-top: 14px;
+}
+.sync-controls button {
+  background: white;
+  border: 1px solid #b9d3d3;
+  color: #066965;
+  border-radius: 7px;
+  font-weight: 600;
+  padding: 9px 14px;
+}
+.sync-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sync-empty {
+  text-align: center;
+  padding: 45px 18px 55px;
+}
+.sync-empty svg {
+  color: var(--teal);
+}
+.sync-empty .primary {
+  margin-top: 20px;
+}
+.sync-empty button svg {
+  color: white;
+}
+@media (max-width: 720px) {
+  .sync-job summary {
+    grid-template-columns: minmax(0, 1fr) auto 18px;
+    gap: 10px;
+    padding: 15px;
+  }
+  .sync-job summary > div:first-child {
+    grid-column: 1/-1;
+  }
+  .sync-detail {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 15px;
+  }
+  .sync-bar {
+    padding: 16px;
+  }
+}

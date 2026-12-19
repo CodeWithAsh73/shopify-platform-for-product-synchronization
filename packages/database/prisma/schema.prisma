@@ -104,6 +104,14 @@ model ProductVersion {
 }
 
 model OutboxEvent {
+  dispatchNo     Int          @default(0) @map("dispatch_no")
+  attempts       Int          @default(0)
+  checkOnly      Boolean      @default(false) @map("check_only")
+  lastResult     String?      @map("last_result")
+  dispatchedAt   DateTime?    @db.Timestamptz(6) @map("dispatched_at")
+  history        SyncAttempt[]
+  @@unique([organizationId,id], map:"event_tenant_id")
+  @@index([organizationId,createdAt,id], map:"event_history")
   id             String       @id @default(uuid()) @db.Uuid
   organizationId String       @map("organization_id") @db.Uuid
   aggregateId    String       @map("aggregate_id") @db.Uuid
@@ -121,6 +129,7 @@ model OutboxEvent {
 }
 
 model Store {
+  syncAfter      DateTime? @map("sync_after") @db.Timestamptz(6)
   id             String @id @default(uuid()) @db.Uuid
   organizationId String @map("organization_id") @db.Uuid
   domain         String
@@ -171,6 +180,9 @@ model StoreOAuthAttempt {
 }
 
 model ProductListing {
+  verifiedSyncAt DateTime? @map("verified_sync_at") @db.Timestamptz(6)
+  projections    SimulatedProduct[]
+  @@unique([organizationId,storeId,id],map:"listing_destination")
   id                  String @id @default(uuid()) @db.Uuid
   organizationId      String @db.Uuid @map("organization_id")
   productId           String @db.Uuid @map("product_id")
@@ -218,5 +230,28 @@ model ListingVersion {
   listing         ProductListing @relation(fields: [organizationId,productId,listingId], references: [organizationId,productId,id])
   @@id([listingId,revision])
   @@map("listing_versions")
+}
+
+model SyncAttempt {
+  organizationId String @map("organization_id") @db.Uuid
+  eventId        String @map("event_id") @db.Uuid
+  dispatchNo     Int @map("dispatch_no")
+  result         String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  event          OutboxEvent @relation(fields:[organizationId,eventId],references:[organizationId,id])
+  @@id([eventId,dispatchNo])
+  @@map("sync_attempts")
+}
+
+model SimulatedProduct {
+  organizationId String @map("organization_id") @db.Uuid
+  storeId        String @map("store_id") @db.Uuid
+  listingId      String @id @map("listing_id") @db.Uuid
+  externalId     String @map("external_id")
+  revision       Int
+  document       Json
+  listing        ProductListing @relation(fields:[organizationId,storeId,listingId],references:[organizationId,storeId,id])
+  @@unique([organizationId,storeId,externalId])
+  @@map("simulated_products")
 }
 

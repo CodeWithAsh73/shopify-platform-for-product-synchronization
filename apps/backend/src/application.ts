@@ -12,6 +12,7 @@ import { createAuthenticator } from './auth.js';
 import { organizationsRouter } from './organizations.js';
 import { CatalogError, catalogRouter } from './catalog.js';
 import { storeRoutes } from './shopify/routes.js';
+import { syncRoutes } from './sync/routes.js';
 
 export function createApp(config: ServerConfig, db: PrismaClient, authenticate: RequestHandler = createAuthenticator(config)): Express {
   const app = express();
@@ -46,6 +47,9 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
     next();
   };
   const stores = storeRoutes(db, config);
+  const sync = syncRoutes(db, config);
+  app.use('/api/v1/internal/sync', requireDatabase, sync.internal);
+  app.use('/api/v1/organizations/:id/sync', authenticate, requireDatabase, sync.router);
   app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
   app.get('/api/v1/shopify/oauth/callback', requireDatabase, stores.callback);
   app.use('/api/v1/organizations/:id/stores', authenticate, requireDatabase, stores.router);

@@ -40,6 +40,13 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     expect(locked.rows).toHaveLength(3);
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219060000_regional_listings/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219070000_variant_edit_policy/migration.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219080000_simulated_sync/migration.sql', import.meta.url), 'utf8'));
+    const privateTables = await db.query(`SELECT relname FROM pg_class WHERE relname IN
+      ('sync_attempts','simulated_products') AND relrowsecurity
+      AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege('relay_api',oid,'DELETE')`);
+    expect(privateTables.rows).toHaveLength(2);
     const listingTables = await db.query(`SELECT relname FROM pg_class WHERE relname IN
       ('product_listings','listing_prices','listing_versions') AND relrowsecurity
       AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
@@ -67,6 +74,10 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await db.exec(`INSERT INTO product_listings(id,organization_id,product_id,store_id)
        VALUES ('${listing}','${org}','${product}','${store}')`);
     await expect(db.exec(assign(org))).rejects.toThrow();
+    await expect(db.exec(`INSERT INTO simulated_products(organization_id,store_id,listing_id,external_id,revision,document)
+      VALUES ('55555555-5555-4555-8555-555555555555','${store}','${listing}','mock',1,'{"status":"DRAFT"}')`)).rejects.toThrow();
+    await expect(db.exec("UPDATE sync_attempts SET result='modified'")).rejects.toThrow();
+    await expect(db.exec("UPDATE outbox_events SET payload='{}'")).rejects.toThrow();
     await expect(db.exec("UPDATE product_listings SET publication_state='ACTIVE'")).rejects.toThrow();
     expect((await db.query('SELECT publication_state,desired_revision,applied_revision FROM product_listings')).rows)
       .toEqual([{publication_state:'DRAFT',desired_revision:1,applied_revision:0}]);

@@ -9,7 +9,7 @@ Name,Status,Description
 "Verify hosted authentication and database","Done","Hosted sign-in, tenant and viewer checks, catalog transactions and all three Prisma checksums verified."
 "Implement Shopify onboarding","Done","Hosted simulations verified OAuth, manual reconnect and automatic token renewal."
 "Implement regional listings","Done","Edit variants, assign store drafts and preserve regional overrides with revision checks."
-"Implement outbox relay and sync","Future","Add idempotent delivery, revision checks, retries and reconciliation. Verify fake Shopify end to end."
+"Implement outbox relay and sync","Done","Simulated draft relay with revision checks, retries, store mappings, reconciliation and attempt history. See docs/15-simulated-sync.md."
 "Implement pricing and localization","Future","Use decimal rules and approval for generated content. Preserve manual overrides."
 "Configure Redis and host worker","Done","Redis connected. The Vercel daemon completed a BullMQ ping."
 "Review continuous worker hosting","Future","Hobby daemon quotas limit uninterrupted operation. Review capacity before enabling store synchronization."
