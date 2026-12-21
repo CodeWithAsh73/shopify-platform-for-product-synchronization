@@ -6,14 +6,16 @@ import { findMembership } from "../organizations.js";
 import { CatalogError } from "../catalog-error.js";
 import { lock, record, preview } from "../listings.js";
 import { calculatePrice, policySchema, policySnapshot } from "./money.js";
-import { translateWithAI, aiConfigured } from "./translation.js";
+import { translateWithAI, generateMarketWithAI, aiConfigured } from "./translation.js";
+import { marketRegion, marketLocale } from './market-copy.js';
+import { createMarketCandidates } from './market-candidates.js';
 
 const uuid = z.string().uuid(),
   rev = z.number().int().positive();
 const details = {
   prices: true,
   store: {
-    select: { domain: true, currency: true, status: true, simulation: true },
+    select: { domain: true, currency: true, status: true, simulation: true, contentRegion: true },
   },
 } as const;
 const text = z
@@ -76,8 +78,10 @@ type Candidate = {
 export function regionalRoutes(
   db: PrismaClient,
   simulation: boolean,
+  includeLive = false,
 ): ExpressRouter {
   const r = Router({ mergeParams: true });
+  const storeScope = includeLive ? {} : { simulation };
   r.use(async (req, res, next) => {
     const m = await findMembership(
       db,
@@ -95,19 +99,21 @@ export function regionalRoutes(
     const org = res.locals.member.organizationId as string;
     const after =
       req.query.after === undefined ? null : parse(uuid, req.query.after);
+    const candidateAfter = req.query.candidateAfter === undefined ? null : parse(uuid, req.query.candidateAfter);
     const stores = await db.$queryRaw<
       {
         id: string;
         domain: string;
         currency: string;
+        contentRegion: string | null;
         version: number | null;
         policy: unknown;
       }[]
-    >`SELECT s.id,s.domain,s.currency,p.version,p.policy FROM stores s LEFT JOIN regional_policies p ON p.organization_id=s.organization_id AND p.store_id=s.id WHERE s.organization_id=${org}::uuid AND s.simulation=${simulation} ORDER BY s.domain LIMIT 100`;
+    >`SELECT s.id,s.domain,s.currency,s.content_region AS "contentRegion",p.version,p.policy FROM stores s LEFT JOIN regional_policies p ON p.organization_id=s.organization_id AND p.store_id=s.id WHERE s.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) ORDER BY s.domain LIMIT 100`;
     const listings = await db.productListing.findMany({
       where: {
         organizationId: org,
-        store: { simulation },
+        store: storeScope,
         product: { archivedAt: null },
         ...(after ? { id: { gt: after } } : {}),
       },
@@ -120,14 +126,89 @@ export function regionalRoutes(
     });
     const candidates = await db.$queryRaw<
       Candidate[]
-    >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND s.simulation=${simulation} ORDER BY c.created_at DESC LIMIT 100`;
+    >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale,s.domain AS "storeDomain" FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) AND (${candidateAfter}::uuid IS NULL OR c.id>${candidateAfter}::uuid) ORDER BY c.id ASC LIMIT 101`;
     res.json({
       stores,
       listings: listings.slice(0, 100).map((l) => preview(l.product, l)),
       next: listings.length > 100 ? listings[99]!.id : null,
-      candidates,
+      candidates: candidates.slice(0, 100),
+      candidateNext: candidates.length > 100 ? candidates[99]!.id : null,
       aiConfigured: aiConfigured(),
     });
+  });
+  r.put('/stores/:storeId/content-region', async (req, res) => {
+    const { organizationId: org, role } = res.locals.member as { organizationId: string; role: string };
+    if (!['OWNER', 'ADMIN'].includes(role)) return fail(403, 'FORBIDDEN', 'Store regions require an owner or admin.');
+    const id = parse(uuid, req.params.storeId);
+    const { region } = parse(z.object({ region: marketRegion.nullable() }).strict(), req.body);
+    await db.$transaction(async tx => {
+      const updated = await tx.store.updateMany({ where: { id, organizationId: org, ...storeScope },
+        data: { contentRegion: region } });
+      if (!updated.count) return fail(404, 'NOT_FOUND', 'Store not found.');
+      await tx.auditLog.create({ data: { organizationId: org, actorId: req.identity!.userId,
+        action: 'store.content_region.' + id + '.' + (region ?? 'none') } });
+    });
+    res.json({ region });
+  });
+  // Process existing listings in pages. Future assignments and product edits generate candidates automatically.
+  r.post('/stores/:storeId/content-region/generate', async (req, res) => {
+    const { organizationId: org, role } = res.locals.member as { organizationId: string; role: string };
+    if (!['OWNER', 'ADMIN'].includes(role)) return fail(403, 'FORBIDDEN', 'Generation requires an owner or admin.');
+    const id = parse(uuid, req.params.storeId);
+    const { after } = parse(z.object({ after: uuid.nullable().default(null) }).strict(), req.body);
+    const store = await db.store.findFirst({ where: { id, organizationId: org, ...storeScope, status: 'connected' } });
+    if (!store) return fail(404, 'NOT_FOUND', 'Connected store not found.');
+    if (!marketRegion.safeParse(store.contentRegion).success) return fail(422, 'REGION_REQUIRED', 'Choose a target region first.');
+    const rows = await db.productListing.findMany({ where: { organizationId: org, storeId: id, enabled: true,
+      product: { archivedAt: null }, ...(after ? { id: { gt: after } } : {}) }, orderBy: { id: 'asc' }, take: 11,
+      select: { id: true, productId: true } });
+    let created = 0;
+    for (const row of rows.slice(0, 10)) {
+      created += await db.$transaction(async tx => {
+        const [locked] = await tx.$queryRaw<{ revision: number }[]>`SELECT revision FROM products WHERE organization_id=${org}::uuid AND id=${row.productId}::uuid AND archived_at IS NULL FOR UPDATE`;
+        if (!locked) return 0;
+        const product = await tx.product.findFirstOrThrow({ where: { organizationId: org, id: row.productId } });
+        const listing = await tx.productListing.findFirst({ where: { organizationId: org, id: row.id, storeId: id, enabled: true } });
+        return listing ? createMarketCandidates(tx, product, [listing], req.identity!.userId) : 0;
+      });
+    }
+    res.json({ created, next: rows.length > 10 ? rows[9]!.id : null });
+  });
+  r.post('/products/:productId/listings/:listingId/market-copy', async (req, res) => {
+    const { organizationId: org, role } = res.locals.member as { organizationId: string; role: string };
+    if (!['OWNER', 'ADMIN'].includes(role)) return fail(403, 'FORBIDDEN', 'Generation requires an owner or admin.');
+    const productId = parse(uuid, req.params.productId), id = parse(uuid, req.params.listingId);
+    const input = parse(z.object({ productRevision: rev, expectedRevision: rev,
+      provider: z.enum(['rules', 'ai']).default('rules') }).strict(), req.body);
+    let generated: z.infer<typeof text> | undefined;
+    let expectedRegion: string | null = null;
+    if (input.provider === 'ai') {
+      const l = await db.productListing.findFirst({ where: { organizationId: org, productId, id, store: storeScope },
+        include: { product: true, store: true } });
+      if (!l || l.product.archivedAt || !l.enabled || l.store.status !== 'connected') return fail(404, 'NOT_FOUND', 'Listing not found.');
+      const region = marketRegion.safeParse(l.store.contentRegion);
+      if (!region.success) return fail(422, 'REGION_REQUIRED', 'Choose a target region first.');
+      if (l.product.revision !== input.productRevision || l.desiredRevision !== input.expectedRevision)
+        return fail(409, 'STALE', 'Reload the listing.');
+      expectedRegion = region.data;
+      generated = await generateMarketWithAI({ title: l.product.title, description: l.product.description }, marketLocale(region.data));
+    }
+    const created = await db.$transaction(async tx => {
+      const product = await lock(tx, org, productId, input.productRevision);
+      const l = await tx.productListing.findFirst({ where: { organizationId: org, productId, id, store: storeScope }, include: { store: true } });
+      if (!l || !l.enabled || l.store.status !== 'connected') return fail(404, 'NOT_FOUND', 'Listing not found.');
+      if (l.desiredRevision !== input.expectedRevision) return fail(409, 'STALE', 'Reload the listing.');
+      const region = marketRegion.safeParse(l.store.contentRegion);
+      if (!region.success) return fail(422, 'REGION_REQUIRED', 'Choose a target region first.');
+      if (!generated) return createMarketCandidates(tx, product, [l], req.identity!.userId);
+      if (region.data !== expectedRegion) return fail(409, 'STALE', 'Store region changed.');
+      await tx.localizationCandidate.create({ data: { id: randomUUID(), organizationId: org, productId, listingId: id,
+        productRevision: product.revision, listingRevision: l.desiredRevision, locale: marketLocale(region.data),
+        templateVersion: 'market-copy-ai-v1', provider: 'regional-ai', source: { title: product.title, description: product.description },
+        candidate: generated, createdBy: req.identity!.userId } });
+      return 1;
+    });
+    res.status(201).json({ created });
   });
   r.put("/stores/:storeId/policy", async (req, res) => {
     const { organizationId: org, role } = res.locals.member as {
@@ -158,7 +239,7 @@ export function regionalRoutes(
       );
     const version = await db.$transaction(async (tx) => {
       const store = await tx.store.findFirst({
-        where: { id, organizationId: org, simulation },
+        where: { id, organizationId: org, ...storeScope },
       });
       if (!store) return fail(404, "NOT_FOUND", "Store not found.");
       if (store.currency !== input.policy.currency)
@@ -193,7 +274,7 @@ export function regionalRoutes(
           organizationId: org,
           productId,
           id,
-          store: { simulation },
+          store: storeScope,
           product: { archivedAt: null },
         },
         include: { ...details, product: { include: { variants: true } } },
@@ -243,7 +324,7 @@ export function regionalRoutes(
             organizationId: org,
             productId,
             id,
-            store: { simulation },
+            store: storeScope,
           };
           const l = await tx.productListing.findFirst({
             where,
@@ -326,7 +407,7 @@ export function regionalRoutes(
       let generated: z.infer<typeof text> | undefined;
       if (input.provider === "ai") {
         const l = await db.productListing.findFirst({
-          where: { organizationId: org, productId, id, store: { simulation } },
+          where: { organizationId: org, productId, id, store: storeScope },
           include: { ...details, product: { include: { variants: true } } },
         });
         if (!l || l.product.archivedAt)
@@ -345,7 +426,7 @@ export function regionalRoutes(
       await db.$transaction(async (tx) => {
         const product = await lock(tx, org, productId, input.productRevision);
         const l = await tx.productListing.findFirst({
-          where: { organizationId: org, productId, id, store: { simulation } },
+          where: { organizationId: org, productId, id, store: storeScope },
           include: details,
         });
         if (!l) return fail(404, "NOT_FOUND", "Listing not found.");
@@ -387,8 +468,10 @@ export function regionalRoutes(
             listingRevision: number;
             candidate: unknown;
             state: string;
+            provider: string;
+            locale: string;
           }[]
-        >`SELECT product_id AS "productId",listing_id AS "listingId",product_revision AS "productRevision",listing_revision AS "listingRevision",candidate,state FROM localization_candidates WHERE organization_id=${org}::uuid AND id=${id}::uuid FOR UPDATE`;
+        >`SELECT product_id AS "productId",listing_id AS "listingId",product_revision AS "productRevision",listing_revision AS "listingRevision",candidate,state,provider,locale FROM localization_candidates WHERE organization_id=${org}::uuid AND id=${id}::uuid FOR UPDATE`;
         if (!c) return fail(404, "NOT_FOUND", "Candidate not found.");
         if (c.state !== "PENDING")
           return fail(409, "STALE", "Candidate already reviewed.");
@@ -398,13 +481,18 @@ export function regionalRoutes(
             organizationId: org,
             productId: c.productId,
             id: c.listingId,
-            store: { simulation },
+            store: storeScope,
           };
           const l = await tx.productListing.findFirst({
             where,
             include: details,
           });
           if (!l) return fail(404, "NOT_FOUND", "Listing not found.");
+          if (c.provider === 'regional-rules' || c.provider === 'regional-ai') {
+            const region = marketRegion.safeParse(l.store.contentRegion);
+            if (!region.success || marketLocale(region.data) !== c.locale)
+              return fail(409, 'STALE', 'The store target market changed. Generate new copy.');
+          }
           const [previous] = await tx.$queryRaw<
             { matches: boolean }[]
           >`SELECT EXISTS(

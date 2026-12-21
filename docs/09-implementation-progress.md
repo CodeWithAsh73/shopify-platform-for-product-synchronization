@@ -74,3 +74,9 @@ of 100 variants. See [the product options guide](18-product-options.md). The
 approved development migration was applied and reconciled with Prisma. Shopify
 option handling was verified with simulated responses.
 
+## Regional product copy
+
+The [regional copy guide](19-regional-product-copy.md) covers US and India market
+settings, automatic review candidates, batch generation and optional AI generation.
+Shopify delivery remains an explicit action after approval.
+

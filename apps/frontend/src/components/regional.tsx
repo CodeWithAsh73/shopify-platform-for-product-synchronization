@@ -19,6 +19,7 @@ type Store = {
   id: string;
   domain: string;
   currency: string;
+  contentRegion: string | null;
   version: number | null;
   policy: Policy | null;
 };
@@ -43,9 +44,11 @@ type Candidate = {
   candidate: { title: string; description: string };
   state: string;
   locale: string;
+  storeDomain?: string;
 };
 type Data = {
   next: string | null;
+  candidateNext: string | null;
   stores: Store[];
   listings: Listing[];
   candidates: Candidate[];
@@ -62,11 +65,18 @@ export function Regional({
 }) {
   const base = "/organizations/" + org?.id + "/regional";
   const [pages, setPages] = useState<string[]>([]);
+  const [candidatePages, setCandidatePages] = useState<string[]>([]);
   const after = pages.at(-1);
+  const candidateAfter = candidatePages.at(-1);
   const q = useQuery({
-    queryKey: ["regional-settings", userId, org?.id, after],
+    queryKey: ["regional-settings", userId, org?.id, after, candidateAfter],
     enabled: !!org && !!userId,
-    queryFn: () => api<Data>(base + (after ? "?after=" + after : "")),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (after) params.set("after", after);
+      if (candidateAfter) params.set("candidateAfter", candidateAfter);
+      return api<Data>(base + (params.size ? "?" + params.toString() : ""));
+    },
   });
   const [storeId, setStore] = useState(""),
     [listingId, setListing] = useState("");
@@ -80,6 +90,23 @@ export function Regional({
     [title, setTitle] = useState(""),
     [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
+  const [regionStoreId, setRegionStore] = useState("");
+  const [region, setRegion] = useState("");
+  const backfill = useMutation({
+    mutationFn: async (id: string) => {
+      let after: string | null = null, count = 0;
+      do {
+        const result: { created: number; next: string | null } = await api(base + "/stores/" + id + "/content-region/generate", {
+          method: "POST", body: JSON.stringify({ after }),
+        });
+        count += result.created;
+        after = result.next;
+      } while (after);
+      return count;
+    },
+    onSuccess: async count => { setMessage(count + " regional drafts generated for review."); await q.refetch(); },
+    onError: async () => { setMessage("Generation stopped. Previously generated drafts are retained; you can retry."); await q.refetch(); },
+  });
   const mutation = useMutation({
     mutationFn: async (p: { path: string; body: unknown; method?: string }) =>
       api(base + p.path, {
@@ -150,8 +177,7 @@ export function Regional({
           </div>
           <h1>Pricing and localization</h1>
           <p>
-            Configure store prices and review translations before applying them
-            to drafts.
+            Configure store regions, generate local product copy and review it before applying it to drafts.
           </p>
         </div>
       </div>
@@ -165,6 +191,35 @@ export function Regional({
         <p role="alert">{q.error.message}</p>
       ) : (
         <div className="panel-grid">
+          <section className="panel">
+            <h2>Regional product copy</h2>
+            <div className="regional-form">
+              <p>Choose the target market for each store. New assignments and catalog edits generate review drafts automatically.</p>
+              <label>Store
+                <select value={regionStoreId} onChange={e => {
+                  setRegionStore(e.target.value);
+                  setRegion(stores.find(s => s.id === e.target.value)?.contentRegion ?? "");
+                }}>
+                  <option value="">Choose store</option>
+                  {stores.map(s => <option key={s.id} value={s.id}>{s.domain} · {s.currency}</option>)}
+                </select>
+              </label>
+              <label>Target market
+                <select value={region} onChange={e => setRegion(e.target.value)}>
+                  <option value="">Automatic generation off</option>
+                  <option value="US">United States · English</option>
+                  <option value="IN">India · English</option>
+                </select>
+              </label>
+              <button disabled={!regionStoreId || mutation.isPending || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => send("/stores/" + regionStoreId + "/content-region", { region: region || null }, "PUT")}>Save target market</button>
+              <button disabled={!regionStoreId || !region || stores.find(s => s.id === regionStoreId)?.contentRegion !== region || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => { setMessage(""); backfill.mutate(regionStoreId); }}>
+                {backfill.isPending ? "Generating…" : "Generate for existing listings"}
+              </button>
+              <small>Generated copy stays in review until approved. Regional terms are editorial suggestions.</small>
+            </div>
+          </section>
           <section className="panel">
             <h2>Store pricing policy</h2>
             <form className="regional-form" onSubmit={save}>
@@ -315,6 +370,18 @@ export function Regional({
                   <p>
                     Revision {listing.desiredRevision} · {listing.currency}
                   </p>
+                  <button disabled={mutation.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                    onClick={() => send(path + "/market-copy", { ...revision, provider: "rules" })}>
+                    Generate regional copy
+                  </button>
+                  {q.data?.aiConfigured && ["OWNER", "ADMIN"].includes(org.role) && (
+                    <>
+                      <button disabled={mutation.isPending} onClick={() => send(path + "/market-copy", { ...revision, provider: "ai" })}>
+                        Generate AI regional copy
+                      </button>
+                      <small>AI sends this product’s title and description to the configured provider and may incur charges.</small>
+                    </>
+                  )}
                   <p>
                     {listing.variants
                       .map((v) => v.price ?? "Needs price")
@@ -417,7 +484,13 @@ export function Regional({
             </div>
           </section>
           <section className="panel">
-            <h2>Translation review</h2>
+            <h2>Content review</h2>
+            <div>
+              <button disabled={!candidateAfter} onClick={() => setCandidatePages(p => p.slice(0, -1))}>Previous reviews</button>
+              <button disabled={!q.data?.candidateNext} onClick={() => {
+                if (q.data?.candidateNext) setCandidatePages(p => [...p, q.data!.candidateNext!]);
+              }}>Next reviews</button>
+            </div>
             {!q.data?.candidates.length && <p>No candidates yet.</p>}
             {q.data?.candidates.map((c) => (
               <article key={c.id}>
@@ -431,7 +504,7 @@ export function Regional({
                 <h3>{c.candidate.title}</h3>
                 <p>{c.candidate.description}</p>
                 <small>
-                  {c.locale} · {c.state}
+                  {c.storeDomain} · {c.locale} · {c.state}
                 </small>
                 {c.state === "PENDING" &&
                   ["OWNER", "ADMIN"].includes(org.role) && (

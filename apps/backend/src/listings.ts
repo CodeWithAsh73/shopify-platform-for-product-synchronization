@@ -5,6 +5,7 @@ import type { Prisma, PrismaClient } from '@relay/database';
 import { CatalogError } from './catalog-error.js';
 import { calculatePrice, policySnapshot } from './regional/money.js';
 import { effectiveOptions } from './product-options.js';
+import { createMarketCandidates } from './regional/market-candidates.js';
 
 type Product = Prisma.ProductGetPayload<{ include: { variants: true } }>;
 const details = {
@@ -165,6 +166,8 @@ export async function record(tx: Tx, product: Product, rows: Listing[], actorId:
   await tx.auditLog.createMany({
     data: rows.map((l) => ({ organizationId, actorId, action: type + '.' + l.id + '.' + l.desiredRevision })),
   });
+  if (type === 'listing.assigned' || type === 'listing.product_changed')
+    await createMarketCandidates(tx, product, rows, actorId);
 }
 export async function propagate(tx: Tx, product: Product, actorId: string) {
   const where = { organizationId: product.organizationId, productId: product.id };

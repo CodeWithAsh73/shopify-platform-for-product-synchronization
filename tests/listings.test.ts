@@ -81,6 +81,7 @@ it('records every assigned listing revision and a distinct event, without changi
     createMany: async ({ data }: { data: unknown[] }) => target.push(...data),
   });
   const tx = {
+    store: { findMany: async () => [] },
     productListing: {
       updateMany: async () => ({ count: 2 }),
       findMany: async () => [listing, { ...listing, id: 'west', storeId: 'west-shop', titleOverride: null }],

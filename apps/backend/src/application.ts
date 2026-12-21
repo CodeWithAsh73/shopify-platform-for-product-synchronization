@@ -55,7 +55,7 @@ export function createApp(config: ServerConfig, db: PrismaClient, authenticate: 
   const sync = syncRoutes(db, config, dispatchDb);
   app.use('/api/v1/internal/sync', requireDatabase, sync.internal);
   app.use('/api/v1/organizations/:id/sync', authenticate, requireDatabase, sync.router);
-  app.use('/api/v1/organizations/:id/regional', authenticate, requireDatabase, regionalRoutes(db, config.SHOPIFY_TRANSPORT === 'mock'));
+  app.use('/api/v1/organizations/:id/regional', authenticate, requireDatabase, regionalRoutes(db, config.SHOPIFY_TRANSPORT === 'mock', true));
   app.post('/api/v1/internal/shopify/refresh', requireDatabase, stores.refresh);
   app.post('/api/v1/internal/shopify/dev-check', devCheck(config));
   app.post('/api/v1/internal/shopify/dev-draft', requireDatabase, createDevDraft(db, config));

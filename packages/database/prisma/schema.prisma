@@ -131,6 +131,7 @@ model OutboxEvent {
 }
 
 model Store {
+  contentRegion  String? @map("content_region")
   regionalPolicies RegionalPolicy[]
   syncAfter      DateTime? @map("sync_after") @db.Timestamptz(6)
   id             String @id @default(uuid()) @db.Uuid
