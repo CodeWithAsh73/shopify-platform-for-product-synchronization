@@ -1,6 +1,11 @@
 # Regional product copy and multi-store delivery
 
-Open **Pricing and localization**, choose a store and save its target market.
+Open **Pricing and localization** and choose a store at the top of the page.
+The language and price settings both use that selection. Under **Product
+language**, save the target market, then generate copy for existing products
+if needed. Under **Store prices**, get a reference rate or enter a verified
+rate, review the price preview and save. Optional adjustments are collapsed.
+Review suggested wording in **Review product copy** below.
 English rules cover the US, India, UK, Canada, Australia, New Zealand, Singapore,
 UAE, South Africa and Ireland. The built-in vocabulary is editorial and has no
 measured search volumes. New assignments and catalog edits create review drafts

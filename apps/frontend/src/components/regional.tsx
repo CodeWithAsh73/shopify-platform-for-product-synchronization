@@ -119,7 +119,6 @@ export function Regional({
     onSuccess: async r => { setMessage(`Pricing applied to ${r.applied} listings; ${r.skipped} unchanged or incompatible.`); await q.refetch(); },
     onError: async e => { setMessage(e.message + " Some listings may have been updated."); await q.refetch(); },
   });
-  const [regionStoreId, setRegionStore] = useState("");
   const [region, setRegion] = useState("");
   const backfill = useMutation({
     mutationFn: async ({ id, provider }: { id: string; provider: 'rules' | 'ai' }) => {
@@ -176,6 +175,26 @@ export function Regional({
     setMessage("");
     mutation.mutate({ path, body, ...(method ? { method } : {}) });
   };
+  const localDateTime = (date: Date) =>
+    new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  function loadPolicy(selected: Store | undefined) {
+    const policy = selected?.policy;
+    setRate(policy?.rate ?? (selected?.currency === org?.baseCurrency ? "1" : ""));
+    setSource(policy?.source ?? (selected?.currency === org?.baseCurrency ? "Same currency" : ""));
+    setObserved(policy ? localDateTime(new Date(policy.observedAt)) :
+      selected?.currency === org?.baseCurrency ? localDateTime(new Date()) : "");
+    setFixed(policy?.fixed ?? "0");
+    setPercent(policy?.percent ?? "0");
+    setRounding(policy?.rounding ?? "HALF_UP");
+  }
+  function chooseStore(id: string) {
+    const selected = stores.find(s => s.id === id);
+    setStore(id);
+    setRegion(selected?.contentRegion ?? "");
+    loadPolicy(selected);
+    setMessage("");
+  }
+  const examplePrice = 100 * Number(rate) * (1 + Number(percent) / 100) + Number(fixed);
   function save(e: FormEvent) {
     e.preventDefault();
     if (!store || !org) return;
@@ -205,9 +224,7 @@ export function Regional({
             <span /> REGIONAL SETTINGS
           </div>
           <h1>Pricing and localization</h1>
-          <p>
-            Configure store regions, generate local product copy and review it before applying it to drafts.
-          </p>
+          <p>Set up each store’s language and prices, then review product copy before sending it to Shopify.</p>
         </div>
       </div>
       {!org || !userId ? (
@@ -219,65 +236,51 @@ export function Regional({
       ) : q.error ? (
         <p role="alert">{q.error.message}</p>
       ) : (
-        <div className="panel-grid">
+        <div className="regional-workspace">
+          <section className="panel regional-store-picker">
+            <div><span className="regional-step">1</span><h2>Choose a store</h2>
+              <p>Both settings below apply to the store you select.</p></div>
+            <label className="regional-form">Store
+              <select value={storeId} onChange={e => chooseStore(e.target.value)}>
+                <option value="">Choose a store</option>
+                {stores.map(s => <option key={s.id} value={s.id}>{s.domain} · {s.currency}</option>)}
+              </select>
+            </label>
+            {!stores.length && <p>Connect a store first to configure its settings.</p>}
+          </section>
+          {message && <p className="regional-feedback" role="status">{message}</p>}
+          <div className="regional-steps">
           <section className="panel">
-            <h2>Regional product copy</h2>
+            <div className="regional-step-heading"><span className="regional-step">2</span><h2>Product language</h2></div>
             <div className="regional-form">
-              <p>Choose the target market for each store. New assignments and catalog edits generate review drafts automatically.</p>
-              <label>Store
-                <select value={regionStoreId} onChange={e => {
-                  setRegionStore(e.target.value);
-                  setRegion(stores.find(s => s.id === e.target.value)?.contentRegion ?? "");
-                }}>
-                  <option value="">Choose store</option>
-                  {stores.map(s => <option key={s.id} value={s.id}>{s.domain} · {s.currency}</option>)}
-                </select>
-              </label>
+              <p>Choose the market whose wording you want for this store.</p>
               <label>Target market
-                <select value={region} onChange={e => setRegion(e.target.value)}>
+                <select disabled={!store} value={region} onChange={e => setRegion(e.target.value)}>
                   <option value="">Automatic generation off</option>
                   {markets.map(code => <option key={code} value={code}>{countryNames.of(code)} · {translatedMarkets.has(code) ? 'AI language' : 'English'}</option>)}
                 </select>
               </label>
-              <button disabled={!regionStoreId || mutation.isPending || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
-                onClick={() => send("/stores/" + regionStoreId + "/content-region", { region: region || null }, "PUT")}>Save target market</button>
-              <button disabled={!regionStoreId || !region || translatedMarkets.has(region) || stores.find(s => s.id === regionStoreId)?.contentRegion !== region || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
-                onClick={() => { setMessage(""); backfill.mutate({ id: regionStoreId, provider: 'rules' }); }}>
-                {backfill.isPending ? "Generating…" : "Generate for existing listings"}
+              <button className="primary" disabled={!storeId || mutation.isPending || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => send("/stores/" + storeId + "/content-region", { region: region || null }, "PUT")}>Save market</button>
+              <div className="regional-help"><strong>Already have products?</strong>
+                <p>After saving the market, generate wording for existing listings. New listings get review drafts automatically for supported English markets.</p></div>
+              <button disabled={!storeId || !region || translatedMarkets.has(region) || store?.contentRegion !== region || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => { setMessage(""); backfill.mutate({ id: storeId, provider: 'rules' }); }}>
+                {backfill.isPending ? "Generating…" : "Generate existing product copy"}
               </button>
-              {q.data?.aiConfigured && <button disabled={!regionStoreId || !region || stores.find(s => s.id === regionStoreId)?.contentRegion !== region || backfill.isPending ||
-                stores.find(s => s.id === regionStoreId)?.contentRegion !== region || !["OWNER", "ADMIN"].includes(org.role)}
+              {q.data?.aiConfigured && <button disabled={!storeId || !region || store?.contentRegion !== region || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
                 onClick={() => {
                   if (window.confirm('Generate AI copy for all existing listings in this store? Product titles and descriptions will be sent to the configured provider and charges may apply.'))
-                    backfill.mutate({ id: regionStoreId, provider: 'ai' });
+                    backfill.mutate({ id: storeId, provider: 'ai' });
                 }}>Generate AI copy for store</button>}
-              <small>Generated copy stays in review until approved. Regional terms are editorial suggestions.</small>
+              <small>Review and approve suggested wording below. Suggestions use built-in vocabulary.</small>
               {translatedMarkets.has(region) && <small>This market uses its local language. Generate AI copy for the store or enter copy on each listing.</small>}
             </div>
           </section>
           <section className="panel">
-            <h2>Store pricing policy</h2>
+            <div className="regional-step-heading"><span className="regional-step">3</span><h2>Store prices</h2></div>
             <form className="regional-form" onSubmit={save}>
-              <label>
-                Store
-                <select
-                  value={storeId}
-                  onChange={(e) => {
-                    setStore(e.target.value);
-                    setRate("1");
-                    setSource("");
-                    setObserved("");
-                    setFixed("0"); setPercent("0");
-                  }}
-                >
-                  <option value="">Choose store</option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.domain} · {s.currency}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <p>Convert catalog prices from {org.baseCurrency} to {store?.currency ?? "the store currency"}.</p>
               <button type="button" disabled={!store || rateLookup.isPending || !["OWNER", "ADMIN"].includes(org.role)}
                 onClick={() => { setMessage(""); rateLookup.mutate(storeId); }}>
                 {rateLookup.isPending ? "Fetching rate…" : "Get reference exchange rate"}
@@ -285,29 +288,20 @@ export function Regional({
               {store?.policy && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const p = store.policy!;
-                    setRate(p.rate);
-                    setFixed(p.fixed);
-                    setPercent(p.percent);
-                    setSource(p.source);
-                    setObserved(
-                      new Date(p.observedAt).toISOString().slice(0, 16),
-                    );
-                    setRounding(p.rounding);
-                  }}
+                  onClick={() => loadPolicy(store)}
                 >
                   Load current policy v{store.version}
                 </button>
               )}
               <label>
-                Exchange rate ({org.baseCurrency} to store currency)
+                Exchange rate (1 {org.baseCurrency} = {store?.currency ?? "store currency"})
                 <input
                   required
                   value={rate}
                   onChange={(e) => setRate(e.target.value)}
                 />
               </label>
+              <small>Get a reference rate above or enter a verified rate. Use 1 for the same currency.</small>
               <label>
                 Rate source
                 <input
@@ -325,6 +319,8 @@ export function Regional({
                   onChange={(e) => setObserved(e.target.value)}
                 />
               </label>
+              <details className="regional-advanced"><summary>Optional price adjustments</summary>
+              <div className="regional-form">
               <label>
                 Markup percent
                 <input
@@ -352,6 +348,11 @@ export function Regional({
                   <option value="DOWN">Down</option>
                 </select>
               </label>
+              </div></details>
+              {store && rate && Number.isFinite(examplePrice) && examplePrice > 0 &&
+                <div className="regional-help"><strong>Price preview</strong>
+                  <p>{(100).toLocaleString()} {org.baseCurrency} → {examplePrice.toLocaleString(undefined, { maximumFractionDigits: 2 })} {store.currency} (before rounding rules)</p>
+                </div>}
               <button
                 className="primary"
                 disabled={
@@ -360,17 +361,19 @@ export function Regional({
                   !["OWNER", "ADMIN"].includes(org.role)
                 }
               >
-                Save policy
+                Save price settings
               </button>
               <button type="button" disabled={!store?.version || applyPrices.isPending || !["OWNER", "ADMIN"].includes(org.role)}
                 onClick={() => { if (store?.version) { setMessage(""); applyPrices.mutate({ id: store.id, version: store.version }); } }}>
-                {applyPrices.isPending ? "Applying…" : "Apply saved policy to all store variants"}
+                {applyPrices.isPending ? "Applying…" : "Apply saved prices to existing variants"}
               </button>
               <small>New listings use the saved policy automatically. Manual variant prices remain unchanged.</small>
             </form>
           </section>
+          </div>
           <section className="panel">
-            <h2>Listing settings</h2>
+            <details className="regional-listing-tools">
+            <summary className="regional-step-heading"><span className="regional-step">4</span><h2>Individual listing tools</h2><small>Optional</small></summary>
             <div className="regional-form">
               <div>
                 <button
@@ -535,9 +538,11 @@ export function Regional({
                 </>
               )}
             </div>
+            </details>
           </section>
           <section className="panel">
-            <h2>Content review</h2>
+            <div className="regional-step-heading"><span className="regional-step">5</span><h2>Review product copy</h2></div>
+            <p>Compare original and suggested wording. Approve to update the local listing.</p>
             <div>
               <button disabled={!candidateAfter} onClick={() => setCandidatePages(p => p.slice(0, -1))}>Previous reviews</button>
               <button disabled={!q.data?.candidateNext} onClick={() => {
@@ -585,7 +590,6 @@ export function Regional({
           </section>
         </div>
       )}
-      {message && <p role="status">{message}</p>}
     </>
   );
 }
