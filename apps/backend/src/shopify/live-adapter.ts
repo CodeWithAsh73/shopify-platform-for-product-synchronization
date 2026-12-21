@@ -80,7 +80,13 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
     if (publicationId && !(await publications()).some(p => p.id === publicationId))
       fail(422, 'PUBLICATION_MISMATCH', 'Choose a publication belonging to this store.');
     let p = await lookup(d.id, productGid);
-    if (productGid && !p) fail(409, 'REMOTE_MISSING', 'The mapped Shopify product was removed. Review it manually.');
+    // A deleted Shopify ID can be stale. Check the stable listing handle before
+    // creating anything, including after an interrupted replacement attempt.
+    if (productGid && !p) {
+      p = await lookup(d.id, null);
+      if (publicationId)
+        fail(409, 'RECREATE_AS_DRAFT', 'The Shopify product was removed. Send as a draft to recreate it.');
+    }
     if (p && !publicationId && p.status !== 'DRAFT')
       fail(409, 'ACTIVE_PRODUCT', 'Choose a publication to update an active product.');
     if (!p) {
@@ -99,7 +105,7 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
       if (p.options.length !== names.length || p.options.some((o, i) => o.name !== names[i]))
         fail(409, 'OPTION_STRUCTURE_CHANGED', 'The Shopify option structure changed. Review it before sending.');
       const mapped = new Map(p.variants.nodes.filter(v => v.metafield).map(v => [v.metafield!.value, v]));
-      for (const [id, remoteId] of Object.entries(known))
+      for (const [id, remoteId] of Object.entries(p.id === productGid ? known : {}))
         if (mapped.get(id)?.id !== remoteId) fail(409, 'VARIANT_MISSING', 'A mapped variant needs manual review.');
       // Add option values without generating or deleting Shopify variants.
       for (const [i, option] of p.options.entries()) {

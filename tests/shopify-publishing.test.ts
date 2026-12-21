@@ -55,6 +55,64 @@ it('rejects a foreign publication before any mutation', async () => {
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
+it('recreates a deleted mapped product as a draft and replaces its variant mapping', async () => {
+  let created = false;
+  const queries: string[] = [];
+  const product = { id: 'gid://shopify/Product/2', status: 'DRAFT', title: draft.title,
+    metafield: { value: draft.id },
+    options: [{ id: 'gid://shopify/ProductOption/2', name: 'Option', optionValues: draft.variants.map(v => ({ name: v.label })) }],
+    variants: { pageInfo: { hasNextPage: false }, nodes: draft.variants.map((v, i) => ({
+      id: 'gid://shopify/ProductVariant/' + (i + 10), sku: v.sku, price: v.price,
+      selectedOptions: [{ name: 'Option', value: v.label }], metafield: { value: v.id },
+    })) } };
+  vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    queries.push(body.query);
+    if (body.query.includes('productSet(')) {
+      expect(body.variables.input.status).toBe('DRAFT');
+      created = true;
+      return reply({ productSet: { product: { id: product.id }, userErrors: [] } });
+    }
+    if (body.query.includes('productByIdentifier')) return reply({ productByIdentifier: created ? product : null });
+    return reply({ product: body.variables.id === product.id ? product : null });
+  }));
+  const begin = vi.fn(async () => {});
+  const result = await liveAdapter(config, 'example.myshopify.com', 'test-token')
+    .apply(draft, 'gid://shopify/Product/1', null, { [draft.variants[0]!.id]: 'gid://shopify/ProductVariant/1' }, begin);
+  expect(begin).toHaveBeenCalledOnce();
+  expect(result.productGid).toBe(product.id);
+  expect(result.variantMap[draft.variants[0]!.id]).toBe('gid://shopify/ProductVariant/10');
+  expect(queries.some(q => q.includes('publishablePublish'))).toBe(false);
+});
+
+it('requires draft selection when a previously published product is missing', async () => {
+  const queries: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+    const { query } = JSON.parse(String(init.body));
+    queries.push(query);
+    if (query.includes('publications(')) return reply({ publications: {
+      nodes: [{ id: 'gid://shopify/Publication/1', name: 'Online Store' }], pageInfo: { hasNextPage: false },
+    } });
+    return query.includes('productByIdentifier') ? reply({ productByIdentifier: null }) : reply({ product: null });
+  }));
+  const begin = vi.fn(async () => {});
+  await expect(liveAdapter(config, 'example.myshopify.com', 'test-token')
+    .apply(draft, 'gid://shopify/Product/1', 'gid://shopify/Publication/1', {}, begin))
+    .rejects.toMatchObject({ code: 'RECREATE_AS_DRAFT' });
+  expect(begin).not.toHaveBeenCalled();
+  expect(queries.some(q => q.includes('productSet('))).toBe(false);
+});
+
+it('does not create a second replacement after an unconfirmed attempt', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+    const { query } = JSON.parse(String(init.body));
+    return query.includes('productByIdentifier') ? reply({ productByIdentifier: null }) : reply({ product: null });
+  }));
+  await expect(liveAdapter(config, 'example.myshopify.com', 'test-token')
+    .apply(draft, 'gid://shopify/Product/1', null, {}, async () => { throw Error('Review required'); }))
+    .rejects.toThrow('Review required');
+});
+
 it('sends named options and verifies each selected combination', async () => {
   const multi = { ...draft, optionNames: ['Size', 'Color'], variants: [
     { id: randomUUID(), label: 'S / Red', optionValues: ['S', 'Red'], sku: 'SR', price: '19.000000' },

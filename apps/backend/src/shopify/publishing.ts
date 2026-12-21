@@ -87,10 +87,12 @@ export function publishingRoutes(db: PrismaClient, c: ServerConfig): Router {
           return { state: prior.state };
         fail(409, 'DELIVERY_BUSY', 'Wait for the current delivery to finish.');
       }
-      if (prior?.state === 'VERIFIED' && prior.revision === v.expectedRevision && prior.publicationId === v.publicationId)
-        return { state: prior.state };
       const fields = { revision: v.expectedRevision, requestedBy: actor, publicationId: v.publicationId,
-        state: 'PENDING', attempts: 0, availableAt: new Date(), leaseUntil: null, result: null };
+        state: 'PENDING', attempts: 0, availableAt: new Date(), leaseUntil: null, result: null,
+        // A verified create is settled. Older workers also marked a missing
+        // mapped product before starting a replacement.
+        ...(prior && (prior.state === 'VERIFIED' || prior.result === 'REMOTE_MISSING')
+          ? { createStarted: false } : {}) };
       if (prior) await tx.shopifyDelivery.update({ where: { listingId }, data: fields });
       else await tx.shopifyDelivery.create({ data: { listingId, organizationId: org, storeId: l.storeId, ...fields } });
       await tx.outboxEvent.create({ data: { organizationId: org, aggregateId: listingId, revision: v.expectedRevision,
@@ -151,7 +153,7 @@ export async function deliverLive(db: PrismaClient, c: ServerConfig, t: Ticket) 
     await db.$transaction(async tx => {
       const current = await tx.productListing.findFirst({ where: { organizationId: t.organizationId, id: t.listingId } });
       const changed = await tx.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING' },
-        data: { ...result, state: current?.desiredRevision === job.revision ? 'VERIFIED' : 'SUPERSEDED',
+        data: { ...result, createStarted: false, state: current?.desiredRevision === job.revision ? 'VERIFIED' : 'SUPERSEDED',
           result: 'VERIFIED', leaseUntil: null } });
       if (!changed.count) fail(409, 'DELIVERY_CHANGED', 'Delivery lease changed.');
       if (current?.desiredRevision === job.revision)

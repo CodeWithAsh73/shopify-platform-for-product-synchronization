@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Store as StoreIcon, X } from 'lucide-react';
 import { api } from '../lib/auth';
+import { deliveryMessage } from '../lib/shopify-delivery';
 import './bulk-shopify-dialog.css';
 
 type Store = { id: string; domain: string; currency: string; status: string; simulation?: boolean };
 type Listing = { id: string; storeId: string; title: string; desiredRevision: number; enabled: boolean;
   variants: { price: string | null; label: string }[] };
-type Delivery = { publicationId: string | null; state: string } | null;
+type Delivery = { publicationId: string | null; state: string; result: string | null } | null;
 type Prepared = { store: Store; listing?: Listing; publicationId: string | null; error?: string; result?: string };
 
 export function BulkShopifyDialog({ org, productId, revision, title, stores, close }: {
@@ -19,16 +20,47 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
   const [selected, setSelected] = useState<string[]>([]);
   const [applyPolicy, setApplyPolicy] = useState(true);
   const [updatePublished, setUpdatePublished] = useState(false);
+  const [draftPublished, setDraftPublished] = useState(false);
   const [prepared, setPrepared] = useState<Prepared[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [statusWarning, setStatusWarning] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
     return () => el.close();
   }, []);
+  useEffect(() => {
+    if (!sent || !prepared) return;
+    const pending = prepared.filter(row => row.listing && row.result && ['PENDING', 'LEASED', 'PROCESSING', 'RETRY'].includes(row.result));
+    if (!pending.length) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const updates = await Promise.all(pending.map(async row => {
+          const { delivery } = await api<{ delivery: Delivery }>(root + '/shopify-publishing/listings/' + row.listing!.id);
+          return { id: row.listing!.id, result: delivery?.state ?? row.result,
+            error: delivery?.state === 'BLOCKED' || delivery?.state === 'SUPERSEDED'
+              ? deliveryMessage(delivery.result) : undefined };
+        }));
+        if (cancelled) return;
+        setStatusWarning('');
+        setPrepared(rows => rows?.map(row => {
+          const update = updates.find(u => u.id === row.listing?.id);
+          return update ? { ...row, ...(update.result ? { result: update.result } : {}),
+            ...(update.error ? { error: update.error } : {}) } : row;
+        }) ?? null);
+      } catch {
+        if (!cancelled) {
+          setStatusWarning('Delivery status could not be refreshed. Reopen the listing to check it.');
+          setPrepared(rows => rows ? [...rows] : rows);
+        }
+      }
+    }, 4000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [sent, prepared, root]);
   const message = (e: unknown) => e instanceof Error ? e.message : 'Request failed.';
   async function prepare() {
     setBusy(true); setError('');
@@ -58,8 +90,8 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
           row.listing = l;
           const { delivery } = await api<{ delivery: Delivery }>(root + '/shopify-publishing/listings/' + l.id);
           if (delivery?.publicationId) {
-            if (!updatePublished) throw Error('Previously published. Enable updates to its existing channel.');
-            row.publicationId = delivery.publicationId;
+            if (!updatePublished && !draftPublished) throw Error('Previously published. Choose a delivery option for this store.');
+            if (updatePublished) row.publicationId = delivery.publicationId;
           }
           if (l.variants.some(v => v.price === null)) throw Error('Set local prices or a matching exchange-rate policy.');
         } catch (e) { row.error = message(e); }
@@ -117,8 +149,10 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
           <div className="bulk-options">
             <label><input type="checkbox" checked={applyPolicy} onChange={e => setApplyPolicy(e.target.checked)} />
               <span><strong>Apply saved pricing policies</strong><small>Use each store’s saved exchange rate and markup.</small></span></label>
-            <label><input type="checkbox" checked={updatePublished} onChange={e => setUpdatePublished(e.target.checked)} />
+            <label><input type="checkbox" checked={updatePublished} onChange={e => { setUpdatePublished(e.target.checked); if (e.target.checked) setDraftPublished(false); }} />
               <span><strong>Include previously published products</strong><small>Update products on their recorded Shopify channel.</small></span></label>
+            <label><input type="checkbox" checked={draftPublished} onChange={e => { setDraftPublished(e.target.checked); if (e.target.checked) setUpdatePublished(false); }} />
+              <span><strong>Send previously published products as drafts</strong><small>Recreate removed products as drafts. Active products require a channel update.</small></span></label>
           </div>
         </section>
         <p className="bulk-note">Preparing creates missing local listings. Approve regional copy first to include it in delivery.</p>
@@ -130,12 +164,13 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
             {prepared.map(row => <article className="bulk-result" key={row.store.id}>
               <strong>{row.store.domain}</strong>
               {row.listing && <><p>{row.listing.title}</p><p>{row.store.currency} {row.listing.variants.map(v => v.price ?? 'Needs price').join(' / ')}</p></>}
-              <small className={row.error ? 'bulk-error' : ''}>{row.error ?? row.result ?? (row.publicationId ? 'Update published product' : 'Send as draft')}</small>
+              <small className={row.error ? 'bulk-error' : ''}>{row.error ?? (row.result ? deliveryMessage(row.result) : row.publicationId ? 'Update published product' : 'Send as draft')}</small>
             </article>)}
           </div>
         </section>
       </>}
       {error && <p className="bulk-error" role="alert">{error}</p>}
+      {statusWarning && <p role="status">{statusWarning}</p>}
     </div>
     <footer className="bulk-dialog-footer">
       {!prepared ? <><span>{selected.length} selected</span>

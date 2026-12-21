@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { api } from '../lib/auth';
+import { deliveryMessage } from '../lib/shopify-delivery';
 
 type Delivery = { state: string; result: string | null; revision: number; productGid: string | null };
 export function ShopifyPublishDialog({ org, listingId, storeId, revision, title, domain, close }: {
@@ -41,7 +42,7 @@ export function ShopifyPublishDialog({ org, listingId, storeId, revision, title,
     <p><b>{title}</b> · {domain} · revision {revision}</p>
     {submitted ? <div role="status">
       <p>Delivery: {status.data?.delivery?.state ?? 'PENDING'}</p>
-      {status.data?.delivery?.result && <p>{status.data.delivery.result}</p>}
+      {status.data?.delivery?.result && <p>{deliveryMessage(status.data.delivery.result)}</p>}
       {status.isError && <p role="alert">Could not refresh delivery status.</p>}
       <button className="primary" onClick={close}>Close</button>
     </div> : <>
