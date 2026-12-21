@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { generateMarketCopy, marketLocale, marketRegion } from '../apps/backend/src/regional/market-copy.js';
+import { generateMarketCopy, marketLocale, marketRegion, supportsMarketRules } from '../apps/backend/src/regional/market-copy.js';
 import { createMarketCandidates } from '../apps/backend/src/regional/market-candidates.js';
 import type { Prisma } from '../packages/database/src/index.js';
 
@@ -14,6 +14,9 @@ describe('regional product copy', () => {
     expect(generateMarketCopy({ title: 'Sweatpants', description: '' }, 'IN').title).toBe('Sweatpants');
     expect(marketLocale('IN')).toBe('en-IN');
     expect(marketRegion.safeParse('USD').success).toBe(false);
+    expect(generateMarketCopy({ title: 'Gray cell phone', description: '' }, 'GB').title).toBe('Grey mobile phone');
+    expect(marketLocale('JP')).toBe('ja-JP');
+    expect(supportsMarketRules('JP')).toBe(false);
   });
   it('creates separate pending candidates for configured stores and skips duplicates', async () => {
     const createMany = vi.fn(async () => ({ count: 2 }));

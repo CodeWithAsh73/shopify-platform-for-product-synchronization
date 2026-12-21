@@ -1,10 +1,13 @@
 # Regional pricing and localization
 
+For current store market settings, reference-rate lookup, automatic variant
+pricing and multi-store delivery, see [Regional product copy and multi-store delivery](19-regional-product-copy.md).
+
 Open Pricing and localization in the workspace dashboard.
 
 ## Pricing
 
-Owners and admins configure a versioned store policy with the base currency, store currency, exchange rate, source, observation timestamp, percentage markup, fixed markup in store currency and rounding mode. Rates are entered by the merchant. No exchange-rate service is contacted.
+Owners and admins configure a versioned store policy with the base currency, store currency, exchange rate, source, observation timestamp, percentage markup, fixed markup in store currency and rounding mode. A reference rate can be fetched on request or entered manually.
 
 The calculation is base price multiplied by the rate, then multiplied by one plus the percentage divided by 100, then increased by the fixed markup. Decimal arithmetic rounds once to the supported currency's minor units. Supported currencies are USD, EUR, GBP, INR, CAD, AUD, JPY and KWD. Half-up, up and down rounding are available. Values that exceed the database precision require correction.
 
@@ -22,6 +25,6 @@ Optional AI generation is disabled by default. To enable it, privately configure
 
 Routes are relative to /api/v1/organizations/{id}/regional. GET / returns store policies, recent listings and candidates. PUT /stores/{storeId}/policy accepts expectedVersion and policy. POST /products/{productId}/listings/{listingId}/pricing accepts productRevision, expectedRevision and policyVersion. POST to the same listing's /candidates accepts productRevision, expectedRevision, locale and optional translation or provider. POST /candidates/{id}/approve or /reject reviews a candidate.
 
-All routes verify workspace membership. Viewers have read access. Store policies and approvals require an owner or admin. Listing application and candidate submission allow editors. Live Shopify publication remains disabled. The listing relay receives the effective prices and approved text through its existing versioned outbox.
+All routes verify workspace membership. Viewers have read access. Store policies and approvals require an owner or admin. Listing application and candidate submission allow editors. Live Shopify delivery requires a separate owner or admin action. The listing relay receives the effective prices and approved text through its existing versioned outbox.
 
 The migration enables RLS on both new tables and blocks direct browser access. The API uses restricted database grants. See the deployment runbook for migration history and verification.

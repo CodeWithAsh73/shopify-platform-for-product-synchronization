@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@relay/database';
-import { generateMarketCopy, marketLocale, marketRegion } from './market-copy.js';
+import { generateMarketCopy, marketLocale, marketRegion, supportsMarketRules } from './market-copy.js';
 
 type Product = { id: string; organizationId: string; revision: number; title: string; description: string; archivedAt: Date | null };
 type Listing = { id: string; storeId: string; desiredRevision: number; enabled: boolean };
@@ -20,7 +20,7 @@ export async function createMarketCandidates(tx: Prisma.TransactionClient, produ
   const source = { title: product.title, description: product.description };
   const data = eligible.flatMap(l => {
     const region = regions.get(l.storeId);
-    if (!region?.success) return [];
+    if (!region?.success || !supportsMarketRules(region.data)) return [];
     const locale = marketLocale(region.data);
     if (previous.some(p => p.listingId === l.id && p.listingRevision === l.desiredRevision && p.locale === locale)) return [];
     const { title, description } = generateMarketCopy(source, region.data);

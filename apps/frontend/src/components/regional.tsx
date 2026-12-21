@@ -4,6 +4,10 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { api, type Organization } from "../lib/auth";
 import "./regional.css";
 
+const markets = ['US', 'IN', 'GB', 'CA', 'AU', 'NZ', 'SG', 'AE', 'ZA', 'IE', 'DE', 'FR', 'ES', 'IT', 'JP', 'BR', 'MX', 'NL'];
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const translatedMarkets = new Set(['DE', 'FR', 'ES', 'IT', 'JP', 'BR', 'MX', 'NL']);
+
 type Policy = {
   baseCurrency: string;
   currency: string;
@@ -90,14 +94,39 @@ export function Regional({
     [title, setTitle] = useState(""),
     [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
+  const rateLookup = useMutation({
+    mutationFn: (id: string) => api<{ rate: string; source: string; observedAt: string }>(base + "/stores/" + id + "/exchange-rate", { method: "POST" }),
+    onSuccess: (r, id) => {
+      if (id !== storeId) return;
+      setRate(r.rate); setSource(r.source);
+      const date = new Date(r.observedAt);
+      setObserved(new Date(+date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+      setMessage("Reference rate loaded. Review and save the policy.");
+    },
+    onError: e => setMessage(e.message),
+  });
+  const applyPrices = useMutation({
+    mutationFn: async ({ id, version }: { id: string; version: number }) => {
+      let after: string | null = null, applied = 0, skipped = 0;
+      do {
+        const r: { applied: number; skipped: number; next: string | null } = await api(base + "/stores/" + id + "/pricing/apply", {
+          method: "POST", body: JSON.stringify({ version, after }),
+        });
+        applied += r.applied; skipped += r.skipped; after = r.next;
+      } while (after);
+      return { applied, skipped };
+    },
+    onSuccess: async r => { setMessage(`Pricing applied to ${r.applied} listings; ${r.skipped} unchanged or incompatible.`); await q.refetch(); },
+    onError: async e => { setMessage(e.message + " Some listings may have been updated."); await q.refetch(); },
+  });
   const [regionStoreId, setRegionStore] = useState("");
   const [region, setRegion] = useState("");
   const backfill = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({ id, provider }: { id: string; provider: 'rules' | 'ai' }) => {
       let after: string | null = null, count = 0;
       do {
         const result: { created: number; next: string | null } = await api(base + "/stores/" + id + "/content-region/generate", {
-          method: "POST", body: JSON.stringify({ after }),
+          method: "POST", body: JSON.stringify({ after, provider }),
         });
         count += result.created;
         after = result.next;
@@ -207,17 +236,23 @@ export function Regional({
               <label>Target market
                 <select value={region} onChange={e => setRegion(e.target.value)}>
                   <option value="">Automatic generation off</option>
-                  <option value="US">United States · English</option>
-                  <option value="IN">India · English</option>
+                  {markets.map(code => <option key={code} value={code}>{countryNames.of(code)} · {translatedMarkets.has(code) ? 'AI language' : 'English'}</option>)}
                 </select>
               </label>
               <button disabled={!regionStoreId || mutation.isPending || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
                 onClick={() => send("/stores/" + regionStoreId + "/content-region", { region: region || null }, "PUT")}>Save target market</button>
-              <button disabled={!regionStoreId || !region || stores.find(s => s.id === regionStoreId)?.contentRegion !== region || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
-                onClick={() => { setMessage(""); backfill.mutate(regionStoreId); }}>
+              <button disabled={!regionStoreId || !region || translatedMarkets.has(region) || stores.find(s => s.id === regionStoreId)?.contentRegion !== region || backfill.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => { setMessage(""); backfill.mutate({ id: regionStoreId, provider: 'rules' }); }}>
                 {backfill.isPending ? "Generating…" : "Generate for existing listings"}
               </button>
+              {q.data?.aiConfigured && <button disabled={!regionStoreId || !region || stores.find(s => s.id === regionStoreId)?.contentRegion !== region || backfill.isPending ||
+                stores.find(s => s.id === regionStoreId)?.contentRegion !== region || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => {
+                  if (window.confirm('Generate AI copy for all existing listings in this store? Product titles and descriptions will be sent to the configured provider and charges may apply.'))
+                    backfill.mutate({ id: regionStoreId, provider: 'ai' });
+                }}>Generate AI copy for store</button>}
               <small>Generated copy stays in review until approved. Regional terms are editorial suggestions.</small>
+              {translatedMarkets.has(region) && <small>This market uses its local language. Generate AI copy for the store or enter copy on each listing.</small>}
             </div>
           </section>
           <section className="panel">
@@ -232,6 +267,7 @@ export function Regional({
                     setRate("1");
                     setSource("");
                     setObserved("");
+                    setFixed("0"); setPercent("0");
                   }}
                 >
                   <option value="">Choose store</option>
@@ -242,6 +278,10 @@ export function Regional({
                   ))}
                 </select>
               </label>
+              <button type="button" disabled={!store || rateLookup.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => { setMessage(""); rateLookup.mutate(storeId); }}>
+                {rateLookup.isPending ? "Fetching rate…" : "Get reference exchange rate"}
+              </button>
               {store?.policy && (
                 <button
                   type="button"
@@ -322,6 +362,11 @@ export function Regional({
               >
                 Save policy
               </button>
+              <button type="button" disabled={!store?.version || applyPrices.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                onClick={() => { if (store?.version) { setMessage(""); applyPrices.mutate({ id: store.id, version: store.version }); } }}>
+                {applyPrices.isPending ? "Applying…" : "Apply saved policy to all store variants"}
+              </button>
+              <small>New listings use the saved policy automatically. Manual variant prices remain unchanged.</small>
             </form>
           </section>
           <section className="panel">
@@ -354,6 +399,7 @@ export function Regional({
                   onChange={(e) => {
                     setListing(e.target.value);
                     setMessage("");
+                    setTitle(""); setDescription("");
                   }}
                 >
                   <option value="">Choose listing</option>
@@ -370,7 +416,8 @@ export function Regional({
                   <p>
                     Revision {listing.desiredRevision} · {listing.currency}
                   </p>
-                  <button disabled={mutation.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                  <button disabled={mutation.isPending || !stores.find(s => s.id === listing.storeId)?.contentRegion ||
+                    translatedMarkets.has(stores.find(s => s.id === listing.storeId)?.contentRegion ?? '') || !["OWNER", "ADMIN"].includes(org.role)}
                     onClick={() => send(path + "/market-copy", { ...revision, provider: "rules" })}>
                     Generate regional copy
                   </button>
@@ -382,6 +429,12 @@ export function Regional({
                       <small>AI sends this product’s title and description to the configured provider and may incur charges.</small>
                     </>
                   )}
+                  <label>Regional title<input value={title} maxLength={200} onChange={e => setTitle(e.target.value)} /></label>
+                  <label>Regional description<textarea value={description} maxLength={10000} onChange={e => setDescription(e.target.value)} /></label>
+                  <button disabled={!title.trim() || mutation.isPending || !["OWNER", "ADMIN"].includes(org.role)}
+                    onClick={() => send(path + "/market-copy", { ...revision, provider: "merchant", copy: { title, description } })}>
+                    Submit regional copy for review
+                  </button>
                   <p>
                     {listing.variants
                       .map((v) => v.price ?? "Needs price")

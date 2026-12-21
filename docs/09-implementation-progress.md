@@ -80,3 +80,9 @@ The [regional copy guide](19-regional-product-copy.md) covers US and India marke
 settings, automatic review candidates, batch generation and optional AI generation.
 Shopify delivery remains an explicit action after approval.
 
+## Regional pricing and multi-store delivery
+
+The [regional copy and delivery guide](19-regional-product-copy.md) covers expanded
+market settings, on-demand reference rates, automatic variant pricing and bulk
+Shopify draft preparation. The development migration adds the store market field.
+

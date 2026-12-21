@@ -14,6 +14,9 @@ export const currencyDigits: Record<string, number> = {
   AUD: 2,
   JPY: 0,
   KWD: 3,
+  NZD: 2, SGD: 2, AED: 2, ZAR: 2, CHF: 2, SEK: 2, NOK: 2, DKK: 2,
+  PLN: 2, BRL: 2, MXN: 2, CNY: 2, HKD: 2, KRW: 0, THB: 2, IDR: 2,
+  MYR: 2, PHP: 2, TWD: 2, SAR: 2, QAR: 2, BHD: 3, OMR: 3,
 };
 const currency = z
   .string()

@@ -6,6 +6,7 @@ import { api, type Organization } from '../lib/auth';
 import { displayPrice, type Product } from './catalog';
 import { useStores } from './stores';
 import { ShopifyPublishDialog } from './shopify-publish-dialog';
+import { BulkShopifyDialog } from './bulk-shopify-dialog';
 import './listings.css';
 
 type RegionalVariant = {
@@ -186,6 +187,7 @@ function ProductListings({
   const [picked, setPicked] = useState<string[]>([]);
   const [modal, setModal] = useState<'assign' | { listing: Listing; edit: boolean } | null>(null);
   const [publish, setPublish] = useState<Listing | null>(null);
+  const [bulk, setBulk] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [note, setNote] = useState('');
@@ -262,7 +264,12 @@ function ProductListings({
           <h2>Store drafts ({listings.length})</h2>
           <p>Review each store draft before sending it to Shopify.</p>
         </div>
-        {assignButton}
+        <div className="draft-actions">{assignButton}
+          {['OWNER', 'ADMIN'].includes(org.role) && stores.data.publishingEnabled &&
+            stores.data.stores.some(s => !s.simulation && s.status === 'connected') && (
+              <button className="primary" onClick={() => setBulk(true)}>Create/update across stores</button>
+            )}
+        </div>
       </div>
       {note && (
         <p className="notice" role="status">
@@ -334,6 +341,8 @@ function ProductListings({
       {publish && <ShopifyPublishDialog org={org.id} listingId={publish.id} storeId={publish.storeId}
         revision={publish.desiredRevision} title={publish.title} domain={publish.domain}
         close={() => setPublish(null)} />}
+      {bulk && <BulkShopifyDialog org={org.id} productId={product.id} revision={product.revision} title={product.title}
+        stores={stores.data.stores} close={() => { setBulk(false); void query.refetch(); }} />}
       {modal === 'assign' ? (
         <Modal name="Assign stores" close={close}>
           <p>

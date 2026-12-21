@@ -1,35 +1,45 @@
-# Regional product copy
+# Regional product copy and multi-store delivery
 
-Open **Pricing and localization** and find **Regional product copy**. Select each
-store and save its target market as United States or India. The target market is
-explicit because a store's currency does not establish its audience. Both
-markets currently use English.
+Open **Pricing and localization**, choose a store and save its target market.
+English rules cover the US, India, UK, Canada, Australia, New Zealand, Singapore,
+UAE, South Africa and Ireland. The built-in vocabulary is editorial and has no
+measured search volumes. New assignments and catalog edits create review drafts
+for configured English markets. Use **Generate for existing listings** to backfill.
 
-Assign catalog products to the stores, then choose **Generate for existing
-listings** for each store to backfill review drafts. New assignments and catalog
-edits generate review candidates automatically for connected, enabled listings
-with a saved market. Generation uses the central product title and description.
-For example, “Blue mobile phone” becomes “Blue cell phone” for the US and remains
-“Blue mobile phone” for India. Unmatched wording is retained. A missing description
-uses the localized title. The built-in vocabulary is editorial and does not
-include measured search volumes or live keyword research.
+Germany, France, Spain, Italy, Japan, Brazil, Mexico and the Netherlands use
+their local languages. Generate copy for a store or individual listing with the
+optional AI provider, or submit merchant-written copy. AI requires the existing private localization
+configuration, sends the selected title and description to OpenAI and may incur
+charges. These markets do not generate automatically without a translation provider.
 
-Owners and admins review candidates in **Content review**. Approval creates a
-regional override and advances the listing revision. Manual overrides are
-protected from replacement. Generate a new candidate after a product or listing
-change, or after changing the store's target market. Existing Shopify products
-remain unchanged until the owner explicitly sends the listing through Shopify
-publishing. Review can be paged for larger catalogs.
+Owners and admins approve candidates in **Content review**. Manual overrides are
+protected. Approval changes the local listing only. Shopify delivery requires a
+separate explicit send. Changing a store market invalidates old regional candidates.
 
-Optional AI generation is available on an individual listing when the existing
-localization AI settings are enabled. Clicking it sends the selected central
-title and description to the configured OpenAI model and may incur charges.
-AI output also requires review. Automatic generation uses the built-in rules
-and makes no external calls.
+## Pricing
 
-The `20261221100000_store_content_region` migration adds a nullable target market
-to stores. Existing stores have generation disabled until an owner or admin
-chooses a market. RLS and browser restrictions remain in place.
+Choose a store under **Store pricing policy**. Select **Get reference exchange
+rate** to load a dated Frankfurter reference rate for the workspace base currency
+to the store currency, or enter a verified rate and source manually. Review the
+rate, date, markup, fixed amount and rounding, then save. The reference rate is
+not a live trading quote. Refresh and save it when needed.
 
-Further reading: [Shopify ecommerce localization](https://www.shopify.com/in/enterprise/blog/ecommerce-localization)
-and [Shopify product description guidance](https://www.shopify.com/ca/enterprise/blog/seo-product-descriptions).
+New listings inherit the saved policy automatically. Select **Apply saved policy
+to all store variants** to update existing listings in batches. Explicit manual
+variant prices retain priority. The price is base price × rate × (1 + markup/100)
++ fixed amount, rounded to the currency's precision. Policies are versioned and
+central price edits recalculate inherited prices.
+
+## Multiple Shopify stores
+
+Open a catalog product's **Regional listings**, then **Create/update across
+stores**. Select connected live stores and choose whether to apply saved pricing
+policies. Prepare the destinations, review their titles and variant prices, then
+send the ready stores. Missing local listings are created during preparation.
+Shopify delivery is queued per store and results can differ by destination.
+Drafts are the default. Previously published products can be included explicitly
+on their recorded channel. Existing Shopify identities and unknown variants are
+protected by the publishing workflow. Review delivery status in the listing.
+
+The `20261221100000_store_content_region` migration adds the optional store market
+setting. Existing stores remain unconfigured until an owner or admin selects one.

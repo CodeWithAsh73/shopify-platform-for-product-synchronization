@@ -234,7 +234,7 @@ export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive
               },
             },
           },
-          select: { id: true },
+          select: { id: true, currency: true },
         });
         if (stores.length !== input.storeIds.length) missing();
         const existing = await tx.productListing.findMany({
@@ -242,9 +242,16 @@ export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive
           select: { storeId: true },
         });
         const assigned = new Set(existing.map((s) => s.storeId));
+        const policies = await tx.regionalPolicy.findMany({ where: { organizationId, storeId: { in: input.storeIds } } });
+        const byStore = new Map(policies.map(p => [p.storeId, policySnapshot({ ...(p.policy as object), version: p.version })]));
         const data = stores
           .filter((s) => !assigned.has(s.id))
-          .map((s) => ({ organizationId, productId, storeId: s.id, id: randomUUID() }));
+          .map((s) => {
+            const policy = byStore.get(s.id);
+            return { organizationId, productId, storeId: s.id, id: randomUUID(),
+              ...(policy && policy.baseCurrency === product.baseCurrency && policy.currency === s.currency
+                ? { pricingPolicy: policy as Prisma.InputJsonValue } : {}) };
+          });
         if (!data.length) return 0;
         await tx.productListing.createMany({ data });
         const rows = await tx.productListing.findMany({
