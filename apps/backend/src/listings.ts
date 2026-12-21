@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Prisma, PrismaClient } from '@relay/database';
 import { CatalogError } from './catalog-error.js';
 import { calculatePrice, policySnapshot } from './regional/money.js';
+import { effectiveOptions } from './product-options.js';
 
 type Product = Prisma.ProductGetPayload<{ include: { variants: true } }>;
 const details = {
@@ -93,6 +94,7 @@ export function preview(product: Product, l: Listing) {
     return {
       id: v.id,
       label: v.label,
+      optionValues: effectiveOptions(product.optionNames, v.optionValues, v.label),
       sku: v.sku,
       basePrice: v.price.toFixed(6),
       override,
@@ -106,6 +108,7 @@ export function preview(product: Product, l: Listing) {
     domain: l.store.domain,
     productId: l.productId,
     productRevision: product.revision,
+    optionNames: product.optionNames?.length ? product.optionNames : ['Option'],
     desiredRevision: l.desiredRevision,
     appliedRevision: l.appliedRevision,
     publicationState: l.publicationState,

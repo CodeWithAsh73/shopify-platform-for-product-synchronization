@@ -6,6 +6,7 @@ const gid = z.string().regex(/^gid:\/\/shopify\/[A-Za-z]+\/\d+$/);
 const remote = z.object({
   id: gid, status: z.string(), title: z.string(),
   metafield: z.object({ value: z.string() }).nullable(),
+  options: z.array(z.object({ id: gid, name: z.string(), optionValues: z.array(z.object({ name: z.string() })) })),
   variants: z.object({
     nodes: z.array(z.object({ id: gid, sku: z.string().nullable(), price: z.string(),
       selectedOptions: z.array(z.object({ name: z.string(), value: z.string() })),
@@ -14,9 +15,9 @@ const remote = z.object({
   }),
 });
 type Remote = z.infer<typeof remote>;
-export type LiveVariant = { id: string; label: string; sku: string; price: string };
-export type LiveDraft = { id: string; title: string; description: string; variants: LiveVariant[] };
-const fields = `id status title metafield(namespace:"catalog_relay",key:"listing_id") { value }
+export type LiveVariant = { id: string; label: string; sku: string; price: string; optionValues?: string[] | undefined };
+export type LiveDraft = { id: string; title: string; description: string; optionNames?: string[] | undefined; variants: LiveVariant[] };
+const fields = `id status title options { id name optionValues { name } } metafield(namespace:"catalog_relay",key:"listing_id") { value }
   variants(first:100) { nodes { id sku price selectedOptions { name value } metafield(namespace:"catalog_relay",key:"variant_id") { value } }
     pageInfo { hasNextPage } }`;
 const marker = (id: string) => 'catalog-relay-' + id;
@@ -69,6 +70,13 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
   }
   async function apply(d: LiveDraft, productGid: string | null, publicationId: string | null,
     known: Record<string,string>, beginCreate: () => Promise<void>) {
+    const names = d.optionNames?.length ? d.optionNames : ['Option'];
+    const values = (v: LiveVariant) => v.optionValues?.length ? v.optionValues : [v.label];
+    if (names.length > 3 || new Set(names).size !== names.length ||
+      d.variants.some(v => values(v).length !== names.length))
+      fail(422, 'INVALID_OPTIONS', 'Review the variant options before sending.');
+    const optionValues = names.map((name, i) => [...new Set(d.variants.map(v => values(v)[i]!))]);
+    const selection = (v: LiveVariant) => names.map((optionName, i) => ({ optionName, name: values(v)[i]! }));
     if (publicationId && !(await publications()).some(p => p.id === publicationId))
       fail(422, 'PUBLICATION_MISMATCH', 'Choose a publication belonging to this store.');
     let p = await lookup(d.id, productGid);
@@ -81,28 +89,39 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
         product { id } userErrors { field message } } }`, { input: {
         title: d.title, descriptionHtml: escapeHtml(d.description), status: 'DRAFT', handle: marker(d.id),
         metafields: [meta('listing_id', d.id)],
-        productOptions: [{ name: 'Option', position: 1, values: d.variants.map(v => ({ name: v.label })) }],
-        variants: d.variants.map(v => ({ optionValues: [{ optionName: 'Option', name: v.label }],
+        productOptions: names.map((name, i) => ({ name, position: i + 1, values: optionValues[i]!.map(value => ({ name: value })) })),
+        variants: d.variants.map(v => ({ optionValues: selection(v),
           price: v.price, sku: v.sku, metafields: [meta('variant_id', v.id)] })),
       } }, 'productSet');
       p = await lookup(d.id, null);
       if (!p) fail(503, 'SHOP_UNAVAILABLE', 'The create needs reconciliation.');
     } else {
+      if (p.options.length !== names.length || p.options.some((o, i) => o.name !== names[i]))
+        fail(409, 'OPTION_STRUCTURE_CHANGED', 'The Shopify option structure changed. Review it before sending.');
       const mapped = new Map(p.variants.nodes.filter(v => v.metafield).map(v => [v.metafield!.value, v]));
       for (const [id, remoteId] of Object.entries(known))
         if (mapped.get(id)?.id !== remoteId) fail(409, 'VARIANT_MISSING', 'A mapped variant needs manual review.');
+      // Add option values without generating or deleting Shopify variants.
+      for (const [i, option] of p.options.entries()) {
+        const present = new Set(option.optionValues.map(v => v.name));
+        const additions = optionValues[i]!.filter(value => !present.has(value)).map(name => ({ name }));
+        if (additions.length) await mutation(`mutation Options($id:ID!,$option:OptionUpdateInput!,$values:[OptionValueCreateInput!]) {
+          productOptionUpdate(productId:$id,option:$option,optionValuesToAdd:$values,variantStrategy:LEAVE_AS_IS) {
+            userErrors { field message } } }`,
+          { id: p.id, option: { id: option.id }, values: additions }, 'productOptionUpdate');
+      }
       await mutation(`mutation Update($product:ProductUpdateInput!) { productUpdate(product:$product) {
         product { id } userErrors { field message } } }`,
         { product: { id: p.id, title: d.title, descriptionHtml: escapeHtml(d.description) } }, 'productUpdate');
       const updates = d.variants.filter(v => mapped.has(v.id)).map(v => ({
         id: mapped.get(v.id)!.id, price: v.price, inventoryItem: { sku: v.sku },
-        optionValues: [{ optionName: 'Option', name: v.label }],
+        optionValues: selection(v),
       }));
       if (updates.length) await mutation(`mutation Update($id:ID!,$variants:[ProductVariantsBulkInput!]!) {
         productVariantsBulkUpdate(productId:$id,variants:$variants) { userErrors { field message } } }`,
         { id: p.id, variants: updates }, 'productVariantsBulkUpdate');
       const additions = d.variants.filter(v => !mapped.has(v.id)).map(v => ({
-        price: v.price, inventoryItem: { sku: v.sku }, optionValues: [{ optionName: 'Option', name: v.label }],
+        price: v.price, inventoryItem: { sku: v.sku }, optionValues: selection(v),
         metafields: [meta('variant_id', v.id)],
       }));
       if (additions.length) await mutation(`mutation Add($id:ID!,$variants:[ProductVariantsBulkInput!]!) {
@@ -115,7 +134,7 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
     for (const v of d.variants) {
       const matches = beforePublish.variants.nodes.filter(n => n.metafield?.value === v.id);
       if (matches.length !== 1 || matches[0]?.sku !== v.sku || Number(matches[0]?.price) !== Number(v.price) ||
-        !matches[0]?.selectedOptions.some(o => o.name === 'Option' && o.value === v.label))
+        !selection(v).every(s => matches[0]?.selectedOptions.some(o => o.name === s.optionName && o.value === s.name)))
         fail(503, 'VERIFY_PENDING', 'Shopify variants need verification.');
     }
     if (publicationId) {

@@ -27,7 +27,9 @@ function enabled(c: ServerConfig) {
 function draft(value: unknown): LiveDraft {
   const s = z.object({
     id: uuid, title: z.string().min(1), description: z.string(),
+    optionNames: z.array(z.string().min(1)).min(1).max(3).optional(),
     variants: z.array(z.object({ id: uuid, label: z.string().min(1), sku: z.string(),
+      optionValues: z.array(z.string().min(1)).min(1).max(3).optional(),
       price: z.string().regex(/^\d{1,14}\.\d{6}$/) })).min(1).max(100),
   }).safeParse(value);
   if (!s.success) fail(422, 'PRICING', 'Complete the listing prices before sending.');

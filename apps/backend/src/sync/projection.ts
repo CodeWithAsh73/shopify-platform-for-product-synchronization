@@ -10,11 +10,13 @@ const draft = z.object({
   currency: z.string(),
   title: z.string(),
   description: z.string(),
+  optionNames: z.array(z.string()).optional(),
   variants: z
     .array(
       z.object({
         id: z.string().uuid(),
         label: z.string(),
+        optionValues: z.array(z.string()).optional(),
         sku: z.string(),
         price: z
           .string()
@@ -29,9 +31,10 @@ export type Document = {
   title: string;
   description: string;
   currency: string;
+  optionNames?: string[];
   variants: Record<
     string,
-    { externalId: string; label: string; sku: string; price: string }
+    { externalId: string; label: string; sku: string; price: string; optionValues?: string[] }
   >;
 };
 export type Destination = {
@@ -114,6 +117,7 @@ export function project(d: Destination, remote: Remote | null): Projection {
     old?.title === s.title &&
     old.description === s.description &&
     old.currency === s.currency &&
+    JSON.stringify(old.optionNames) === JSON.stringify(s.optionNames) &&
     old.status === "DRAFT";
   for (const v of s.variants) {
     if (v.price === null) return { result: "PRICING" };
@@ -123,6 +127,7 @@ export function project(d: Destination, remote: Remote | null): Projection {
     if (
       !previous ||
       previous.label !== v.label ||
+      JSON.stringify(previous.optionValues) !== JSON.stringify(v.optionValues) ||
       previous.sku !== v.sku ||
       previous.price !== v.price
     )
@@ -132,6 +137,7 @@ export function project(d: Destination, remote: Remote | null): Projection {
       label: v.label,
       sku: v.sku,
       price: v.price,
+      ...(v.optionValues ? { optionValues: v.optionValues } : {}),
     };
   }
   if (matched) return { result: "MATCHED" };
@@ -145,6 +151,7 @@ export function project(d: Destination, remote: Remote | null): Projection {
         title: s.title,
         description: s.description,
         currency: s.currency,
+        ...(s.optionNames ? { optionNames: s.optionNames } : {}),
         status: "DRAFT",
         variants,
       },

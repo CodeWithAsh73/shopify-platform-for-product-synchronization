@@ -67,3 +67,10 @@ The development migration was approved, applied and reconciled with Prisma.
 Local tests use a fake Shopify transport. Live publication requires an owner
 request and has not been exercised against a merchant store in this milestone.
 
+## Named product options
+
+The catalog generates combinations from up to three named options, with a limit
+of 100 variants. See [the product options guide](18-product-options.md). The
+approved development migration was applied and reconciled with Prisma. Shopify
+option handling was verified with simulated responses.
+

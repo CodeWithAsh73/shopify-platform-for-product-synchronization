@@ -7,6 +7,7 @@ import { findMembership } from './organizations.js';
 import { CatalogError } from './catalog-error.js';
 import { listingRoutes, propagate } from './listings.js';
 import { changeVariants } from './variants.js';
+import { effectiveOptions, validateOptions } from './product-options.js';
 export { CatalogError };
 const uuid = z.string().uuid();
 function organizationId(req: Request): string {
@@ -17,10 +18,13 @@ const variant = z.object({
   label: z.string().trim().min(1).max(100),
   sku: z.string().trim().max(100),
   price: z.string().regex(/^\d{1,14}(\.\d{1,6})?$/),
+  optionValues: z.array(z.string().trim().min(1).max(30)).min(1).max(3).optional(),
 }).strict();
+const optionNames = z.array(z.string().trim().min(1).max(40)).min(1).max(3);
 const createProduct = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(10000).default(''),
+  optionNames: optionNames.optional(),
   variants: z.array(variant).min(1).max(100).refine(
     items => new Set(items.map(item => item.label.toLowerCase())).size === items.length,
     'Variant labels must be unique.',
@@ -30,6 +34,7 @@ const editProduct = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(10000),
   expectedRevision: z.number().int().positive(),
+  optionNames: optionNames.optional(),
   variants: z.array(variant.extend({id:uuid.optional()})).min(1).max(100).optional(),
 }).strict();
 const archiveProduct = z.object({ expectedRevision: z.number().int().positive() }).strict();
@@ -38,8 +43,10 @@ function snapshot(product: ProductWithVariants) {
   return {
     id: product.id, title: product.title, description: product.description,
     baseCurrency: product.baseCurrency, revision: product.revision,
+    optionNames: product.optionNames?.length ? product.optionNames : ['Option'],
     archivedAt: product.archivedAt?.toISOString() ?? null,
-    variants: product.variants.map(v => ({ id: v.id, label: v.label, sku: v.sku, price: v.price.toFixed(6) })),
+    variants: product.variants.map(v => ({ id: v.id, label: v.label, sku: v.sku, price: v.price.toFixed(6),
+      optionValues: effectiveOptions(product.optionNames, v.optionValues, v.label) })),
   };
 }
 export async function recordChange(tx: Prisma.TransactionClient, product: ProductWithVariants, actorId: string, type: string) {
@@ -79,6 +86,7 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
     const input = createProduct.safeParse(req.body);
     const key = req.get('Idempotency-Key');
     if (!input.success || !uuid.safeParse(key).success) throw new CatalogError(422, 'INVALID_INPUT', 'Valid product data and an idempotency key are required.');
+    validateOptions(input.data.optionNames ?? [], input.data.variants);
     const orgId = organizationId(req);
     const requestHash = createHash('sha256').update(JSON.stringify(input.data)).digest('hex');
     const existing = async () => db.product.findUnique({ where: { organizationId_createKey: { organizationId: orgId, createKey: key! } }, include: { variants: true } });
@@ -94,7 +102,8 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
         const created = await tx.product.create({ data: {
           organizationId: orgId, title: input.data.title, description: input.data.description,
           baseCurrency: org.baseCurrency, createKey: key!, requestHash,
-          variants: { create: input.data.variants.map(v => ({ ...v })) },
+          optionNames: input.data.optionNames ?? [],
+          variants: { create: input.data.variants.map(v => ({ ...v, optionValues: v.optionValues ?? [] })) },
         }, include: { variants: true } });
         await recordChange(tx, created, req.identity!.userId, 'product.created');
         return created;
@@ -109,20 +118,23 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
     }
   });
   async function change(orgId: string, productId: string, revision: number, actorId: string,
-    values: { title?: string; description?: string; archivedAt?: Date; variants?: z.infer<typeof editProduct>['variants'] }, type: string) {
+    values: { title?: string; description?: string; archivedAt?: Date; optionNames?: string[] | undefined; variants?: z.infer<typeof editProduct>['variants'] }, type: string) {
     if (!uuid.safeParse(productId).success) throw new CatalogError(404, 'NOT_FOUND', 'Product not found.');
-    const {variants,...fields}=values;
+    const {variants, optionNames: names, ...fields}=values;
     return db.$transaction(async tx => {
+      const current = await tx.product.findFirst({ where: { organizationId: orgId, id: productId } });
+      if (!current) throw new CatalogError(404, 'NOT_FOUND', 'Product not found.');
       const result = await tx.product.updateMany({
         where: { organizationId: orgId, id: productId, revision, archivedAt: null },
-        data: { ...fields, revision: { increment: 1 } },
+        data: { ...fields, ...(names ? { optionNames: names } : {}), revision: { increment: 1 } },
       });
       if (!result.count) {
         const found = await tx.product.findFirst({ where: { organizationId: orgId, id: productId } });
         throw new CatalogError(found ? 409 : 404, found ? 'REVISION_CONFLICT' : 'NOT_FOUND',
           found ? 'Product changed or was archived. Reload before editing.' : 'Product not found.');
       }
-      if(variants)await changeVariants(tx,orgId,productId,variants);
+      if (variants || names) await changeVariants(tx, orgId, productId, variants ?? [],
+        names ?? current.optionNames);
       const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: {orderBy:{id:'asc'}} } });
       await recordChange(tx, product, actorId, type);
       await propagate(tx,product,actorId);

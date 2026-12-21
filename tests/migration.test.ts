@@ -42,6 +42,7 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219070000_variant_edit_policy/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219080000_simulated_sync/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219100000_shopify_owner_publishing/migration.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219110000_product_options/migration.sql', import.meta.url), 'utf8'));
     const publishing = await db.query(`SELECT relname FROM pg_class WHERE relname='shopify_deliveries'
       AND relrowsecurity AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
       AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
@@ -112,15 +113,19 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
           (await query(strings, ...values)).affectedRows,
       } as unknown as Prisma.TransactionClient;
       await changeVariants(adapter, org, product, [{ id: other, label: 'Blue', sku: 'B', price: '12.5' }]);
+      await changeVariants(adapter, org, product, [{ id: other, label: 'M / Blue', sku: 'B', price: '12.5',
+        optionValues: ['M', 'Blue'] }], ['Size', 'Color']);
     });
     expect((await db.query("UPDATE product_variants SET price=500 RETURNING id")).rows).toHaveLength(0);
-    expect((await db.query("SELECT label,sku,price::text FROM product_variants WHERE id=$1",[other])).rows)
-      .toEqual([{label:'Blue',sku:'B',price:'12.500000'}]);
+    expect((await db.query("SELECT label,sku,price::text,option_values FROM product_variants WHERE id=$1",[other])).rows)
+      .toEqual([{label:'M / Blue',sku:'B',price:'12.500000',option_values:['M','Blue']}]);
     await expect(db.exec('UPDATE listing_prices SET price=-1')).rejects.toThrow();
     await expect(db.exec('UPDATE listing_versions SET revision=2')).rejects.toThrow();
     expect((await db.query('SELECT price::text as price FROM listing_prices')).rows).toEqual([{price:'11.333333'}]);
     expect((await db.query('SELECT id FROM products')).rows).toHaveLength(1);
     await db.exec("UPDATE products SET title = 'Revised', revision = revision + 1");
+    await db.exec("UPDATE products SET option_names = ARRAY['Size']");
+    await expect(db.exec("UPDATE products SET option_names = ARRAY['A','B','C','D']")).rejects.toThrow();
     expect((await db.query('SELECT revision FROM products')).rows).toEqual([{ revision: 2 }]);
     await expect(db.exec('UPDATE products SET organization_id = organization_id')).rejects.toThrow();
     await expect(db.exec('UPDATE organization_members SET role = role')).rejects.toThrow();

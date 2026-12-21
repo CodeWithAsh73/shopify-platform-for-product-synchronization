@@ -49,7 +49,8 @@ action. The worker requires Redis, `SHOPIFY_REFRESH_ORIGIN` and
 Keep `SHOPIFY_TRANSPORT=mock` and `LIVE_SHOPIFY_WRITES=false` for the existing
 simulation path. Live publishing uses the separate owner-approved queue.
 
-This workflow manages title, description, a single option per variant, SKU
-and price. Media, inventory, collections and automatic propagation after edits
+This workflow manages title, description, named variant options, SKU
+and price. Existing Shopify option names and structure must match before an
+update can be sent. Media, inventory, collections and automatic propagation after edits
 remain outside this workflow. Channel publication requires a compatible Shopify
 app and store permissions. Live mutations require the owner's explicit request.

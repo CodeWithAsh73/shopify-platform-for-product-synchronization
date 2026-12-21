@@ -18,6 +18,7 @@ it('creates a draft once, verifies variant identities and never publishes withou
     const body = JSON.parse(String(init.body)) as { query: string; variables: { input?: { status: string } } };
     queries.push(body.query);
     const product = { id: 'gid://shopify/Product/1', status: 'DRAFT', title: draft.title,
+      options: [{ id: 'gid://shopify/ProductOption/1', name: 'Option', optionValues: draft.variants.map(v => ({ name: v.label })) }],
       metafield: { value: draft.id }, variants: { pageInfo: { hasNextPage: false },
         nodes: draft.variants.map((v, i) => ({ id: 'gid://shopify/ProductVariant/' + (i + 1),
           sku: v.sku, price: v.price, selectedOptions: [{ name: 'Option', value: v.label }],
@@ -52,4 +53,36 @@ it('rejects a foreign publication before any mutation', async () => {
   await expect(adapter.apply(draft, null, 'gid://shopify/Publication/1', {}, async () => {}))
     .rejects.toMatchObject({ code: 'PUBLICATION_MISMATCH' });
   expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it('sends named options and verifies each selected combination', async () => {
+  const multi = { ...draft, optionNames: ['Size', 'Color'], variants: [
+    { id: randomUUID(), label: 'S / Red', optionValues: ['S', 'Red'], sku: 'SR', price: '19.000000' },
+    { id: randomUUID(), label: 'S / Black', optionValues: ['S', 'Black'], sku: 'SB', price: '20.000000' },
+  ] };
+  let created = false;
+  vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    const product = { id: 'gid://shopify/Product/1', status: 'DRAFT', title: multi.title,
+      metafield: { value: multi.id }, options: multi.optionNames.map((name, i) => ({
+        id: 'gid://shopify/ProductOption/' + (i + 1), name,
+        optionValues: [...new Set(multi.variants.map(v => v.optionValues[i]!))].map(name => ({ name })),
+      })), variants: { pageInfo: { hasNextPage: false }, nodes: multi.variants.map((v, i) => ({
+        id: 'gid://shopify/ProductVariant/' + (i + 1), sku: v.sku, price: v.price,
+        selectedOptions: v.optionValues.map((value, n) => ({ name: multi.optionNames[n], value })),
+        metafield: { value: v.id },
+      })) } };
+    if (body.query.includes('productSet(')) {
+      expect(body.variables.input.productOptions.map((o: { name: string }) => o.name)).toEqual(['Size', 'Color']);
+      expect(body.variables.input.variants[1].optionValues).toEqual([
+        { optionName: 'Size', name: 'S' }, { optionName: 'Color', name: 'Black' },
+      ]);
+      created = true;
+      return reply({ productSet: { product: { id: product.id }, userErrors: [] } });
+    }
+    return body.query.includes('productByIdentifier')
+      ? reply({ productByIdentifier: created ? product : null }) : reply({ product });
+  }));
+  const result = await liveAdapter(config, 'example.myshopify.com', 'test-token').apply(multi, null, null, {}, async () => {});
+  expect(Object.keys(result.variantMap)).toHaveLength(2);
 });
