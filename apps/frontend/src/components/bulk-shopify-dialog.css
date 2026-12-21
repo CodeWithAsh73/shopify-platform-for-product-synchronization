@@ -1,0 +1,103 @@
+.bulk-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(88dvh, 820px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 24px 80px #10233138;
+}
+.bulk-dialog[open] { display: flex; flex-direction: column; }
+.bulk-dialog::backdrop { background: #10233180; }
+.bulk-dialog-header, .bulk-dialog-heading, .bulk-section-heading, .bulk-dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.bulk-dialog-header {
+  justify-content: space-between;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.bulk-dialog-heading { min-width: 0; }
+.bulk-dialog-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--teal);
+  background: #e3f3f0;
+}
+.bulk-eyebrow { color: var(--teal); font-size: 10px; font-weight: 750; letter-spacing: 1.4px; }
+.bulk-dialog h2 { margin: 3px 0 0; font-size: 21px; line-height: 1.25; font-weight: 700; letter-spacing: -.5px; }
+.bulk-dialog h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.bulk-close, .bulk-secondary, .bulk-link {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.bulk-close { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; }
+.bulk-close:hover, .bulk-secondary:hover { background: var(--canvas); }
+.bulk-dialog-body { padding: 20px 24px 24px; overflow-y: auto; min-height: 0; }
+.bulk-product { margin: 0 0 20px; padding: 10px 12px; background: var(--canvas); border-radius: 9px; color: var(--muted); }
+.bulk-product strong { display: block; margin-top: 3px; color: var(--ink); overflow-wrap: anywhere; }
+.bulk-section + .bulk-section { margin-top: 22px; }
+.bulk-section-heading { justify-content: space-between; margin-bottom: 12px; }
+.bulk-section p, .bulk-note, .bulk-options small, .bulk-result small {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.bulk-link { color: var(--teal); font-weight: 650; white-space: nowrap; padding: 6px; }
+.bulk-store-list, .bulk-options { display: grid; gap: 8px; }
+.bulk-store, .bulk-options label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.bulk-store[data-selected='true'] { border-color: var(--teal); background: #f0faf8; }
+.bulk-dialog input[type='checkbox'] {
+  appearance: auto;
+  accent-color: var(--teal);
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+.bulk-store-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.bulk-currency { padding: 3px 8px; border-radius: 6px; background: var(--canvas); color: var(--muted); font-size: 12px; font-weight: 650; }
+.bulk-options { margin-top: 10px; }
+.bulk-options label { align-items: flex-start; }
+.bulk-options input { margin-top: 2px !important; }
+.bulk-options strong, .bulk-options small { display: block; }
+.bulk-options strong { font-weight: 600; }
+.bulk-note { margin-top: 16px; }
+.bulk-result { padding: 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.bulk-section .bulk-result p { margin: 4px 0; }
+.bulk-error, .bulk-result .bulk-error { color: #a12a35; }
+.bulk-dialog-footer {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+.bulk-dialog-footer > span { margin-right: auto; color: var(--muted); font-size: 13px; }
+.bulk-secondary { border: 1px solid var(--line); border-radius: 9px; padding: 10px 15px; color: var(--ink); font-weight: 600; }
+.bulk-dialog button:disabled { opacity: .6; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .bulk-dialog { width: calc(100vw - 20px); max-height: 92dvh; border-radius: 14px; }
+  .bulk-dialog-header, .bulk-dialog-body, .bulk-dialog-footer { padding: 15px; }
+  .bulk-dialog h2 { font-size: 18px; }
+  .bulk-dialog-footer .primary { white-space: normal; }
+}

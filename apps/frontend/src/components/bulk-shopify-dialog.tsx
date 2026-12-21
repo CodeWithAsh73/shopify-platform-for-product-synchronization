@@ -1,6 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Store as StoreIcon, X } from 'lucide-react';
 import { api } from '../lib/auth';
+import './bulk-shopify-dialog.css';
 
 type Store = { id: string; domain: string; currency: string; status: string; simulation?: boolean };
 type Listing = { id: string; storeId: string; title: string; desiredRevision: number; enabled: boolean;
@@ -21,6 +23,12 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
   const message = (e: unknown) => e instanceof Error ? e.message : 'Request failed.';
   async function prepare() {
     setBusy(true); setError('');
@@ -76,29 +84,68 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
     }
     setPrepared(results); setSent(true); setBusy(false);
   }
-  return <div className="overlay"><div className="dialog shop-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
-    <h2 id="bulk-title">Create or update across stores</h2><p>{title}</p>
-    {!prepared ? <>
-      <p>Choose connected Shopify stores. Preparing creates missing local listings and preserves regional overrides.</p>
-      <small>Approve regional copy first if you want it included in the Shopify delivery.</small>
-      <button disabled={busy || !live.length} onClick={() => setSelected(selected.length ? [] : live.slice(0, 50).map(s => s.id))}>
-        {selected.length ? 'Clear selection' : 'Select connected stores'}</button>
-      {live.map(s => <label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} disabled={busy}
-        onChange={e => setSelected(e.target.checked ? [...selected, s.id] : selected.filter(id => id !== s.id))} /> {s.domain} · {s.currency}</label>)}
-      {!live.length && <p>No connected live stores.</p>}
-      <label><input type="checkbox" checked={applyPolicy} onChange={e => setApplyPolicy(e.target.checked)} /> Apply saved store pricing policies</label>
-      <label><input type="checkbox" checked={updatePublished} onChange={e => setUpdatePublished(e.target.checked)} /> Include previously published products on their recorded channel</label>
-      <button className="primary" disabled={busy || !selected.length || selected.length > 50} onClick={() => void prepare()}>{busy ? 'Preparing…' : 'Prepare selected stores'}</button>
-    </> : <>
-      <p>Review each destination. Sending creates Shopify drafts or updates mapped products. Previously published products retain the selected channel.</p>
-      {prepared.map(row => <article key={row.store.id}><strong>{row.store.domain}</strong>
-        <p>{row.listing?.title} · {row.store.currency} {row.listing?.variants.map(v => v.price ?? 'Needs price').join(' / ')}</p>
-        <small>{row.error ?? row.result ?? (row.publicationId ? 'Update published product' : 'Send as draft')}</small></article>)}
-      {!sent && <button className="primary" disabled={busy || !prepared.some(r => !r.error && r.listing)} onClick={() => void send()}>
-        {busy ? 'Queuing…' : 'Send ready stores to Shopify'}</button>}
-      {!sent && <button disabled={busy} onClick={() => setPrepared(null)}>Back</button>}
-    </>}
-    {error && <p role="alert">{error}</p>}
-    <button disabled={busy} onClick={close}>Close</button>
-  </div></div>;
+  return <dialog ref={dialog} className="bulk-dialog" aria-labelledby="bulk-title" aria-describedby="bulk-subtitle"
+    onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
+    <header className="bulk-dialog-header">
+      <div className="bulk-dialog-heading">
+        <span className="bulk-dialog-icon"><StoreIcon size={21} aria-hidden="true" /></span>
+        <div><div className="bulk-eyebrow">SHOPIFY STORES</div><h2 id="bulk-title">Create or update across stores</h2></div>
+      </div>
+      <button className="bulk-close" type="button" aria-label="Close dialog" disabled={busy} onClick={close}><X size={19} /></button>
+    </header>
+    <div className="bulk-dialog-body">
+      <p id="bulk-subtitle" className="bulk-product">Product <strong>{title}</strong></p>
+      {!prepared ? <>
+        <section className="bulk-section" aria-labelledby="bulk-stores-title">
+          <div className="bulk-section-heading">
+            <div><h3 id="bulk-stores-title">Select stores</h3><p>Choose where to create or update this product.</p></div>
+            <button className="bulk-link" type="button" disabled={busy || !live.length}
+              onClick={() => setSelected(selected.length ? [] : live.slice(0, 50).map(s => s.id))}>
+              {selected.length ? 'Clear' : 'Select all'}</button>
+          </div>
+          <div className="bulk-store-list">
+            {live.map(s => <label className="bulk-store" data-selected={selected.includes(s.id)} key={s.id}>
+              <input type="checkbox" checked={selected.includes(s.id)} disabled={busy || (selected.length >= 50 && !selected.includes(s.id))}
+                onChange={e => setSelected(e.target.checked ? [...selected, s.id] : selected.filter(id => id !== s.id))} />
+              <span className="bulk-store-name">{s.domain}</span><span className="bulk-currency">{s.currency}</span>
+            </label>)}
+            {!live.length && <p>No connected live stores.</p>}
+          </div>
+        </section>
+        <section className="bulk-section" aria-labelledby="bulk-options-title">
+          <h3 id="bulk-options-title">Delivery options</h3>
+          <div className="bulk-options">
+            <label><input type="checkbox" checked={applyPolicy} onChange={e => setApplyPolicy(e.target.checked)} />
+              <span><strong>Apply saved pricing policies</strong><small>Use each store’s saved exchange rate and markup.</small></span></label>
+            <label><input type="checkbox" checked={updatePublished} onChange={e => setUpdatePublished(e.target.checked)} />
+              <span><strong>Include previously published products</strong><small>Update products on their recorded Shopify channel.</small></span></label>
+          </div>
+        </section>
+        <p className="bulk-note">Preparing creates missing local listings. Approve regional copy first to include it in delivery.</p>
+      </> : <>
+        <section className="bulk-section" aria-labelledby="bulk-review-title">
+          <h3 id="bulk-review-title">{sent ? 'Queue results' : 'Review destinations'}</h3>
+          <p>Review titles and prices before sending. New products are sent as drafts.</p>
+          <div className="bulk-store-list">
+            {prepared.map(row => <article className="bulk-result" key={row.store.id}>
+              <strong>{row.store.domain}</strong>
+              {row.listing && <><p>{row.listing.title}</p><p>{row.store.currency} {row.listing.variants.map(v => v.price ?? 'Needs price').join(' / ')}</p></>}
+              <small className={row.error ? 'bulk-error' : ''}>{row.error ?? row.result ?? (row.publicationId ? 'Update published product' : 'Send as draft')}</small>
+            </article>)}
+          </div>
+        </section>
+      </>}
+      {error && <p className="bulk-error" role="alert">{error}</p>}
+    </div>
+    <footer className="bulk-dialog-footer">
+      {!prepared ? <><span>{selected.length} selected</span>
+        <button className="bulk-secondary" type="button" disabled={busy} onClick={close}>Cancel</button>
+        <button className="primary" type="button" disabled={busy || !selected.length || selected.length > 50} onClick={() => void prepare()}>
+          {busy ? 'Preparing…' : 'Prepare selected stores'}</button></>
+        : sent ? <button className="primary" type="button" onClick={close}>Done</button>
+        : <><button className="bulk-secondary" type="button" disabled={busy} onClick={() => setPrepared(null)}>Back</button>
+          <button className="primary" type="button" disabled={busy || !prepared.some(r => !r.error && r.listing)} onClick={() => void send()}>
+            {busy ? 'Queuing…' : 'Send ready stores to Shopify'}</button></>}
+    </footer>
+  </dialog>;
 }
