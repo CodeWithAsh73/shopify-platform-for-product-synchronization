@@ -77,16 +77,16 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
       fail(422, 'INVALID_OPTIONS', 'Review the variant options before sending.');
     const optionValues = names.map((name, i) => [...new Set(d.variants.map(v => values(v)[i]!))]);
     const selection = (v: LiveVariant) => names.map((optionName, i) => ({ optionName, name: values(v)[i]! }));
-    if (publicationId && !(await publications()).some(p => p.id === publicationId))
-      fail(422, 'PUBLICATION_MISMATCH', 'Choose a publication belonging to this store.');
     let p = await lookup(d.id, productGid);
     // A deleted Shopify ID can be stale. Check the stable listing handle before
     // creating anything, including after an interrupted replacement attempt.
     if (productGid && !p) {
       p = await lookup(d.id, null);
-      if (publicationId)
-        fail(409, 'RECREATE_AS_DRAFT', 'The Shopify product was removed. Send as a draft to recreate it.');
+      // A replacement must remain a draft, even if the old product was published.
+      publicationId = null;
     }
+    if (publicationId && !(await publications()).some(p => p.id === publicationId))
+      fail(422, 'PUBLICATION_MISMATCH', 'Choose a publication belonging to this store.');
     if (p && !publicationId && p.status !== 'DRAFT')
       fail(409, 'ACTIVE_PRODUCT', 'Choose a publication to update an active product.');
     if (!p) {
@@ -166,7 +166,7 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
       const check = z.object({ product: z.object({ publishedOnPublication: z.literal(true) }) }).safeParse(data);
       if (!check.success) fail(503, 'VERIFY_PENDING', 'Publication needs verification.');
     }
-    return { productGid: verified.id, variantMap: map };
+    return { productGid: verified.id, variantMap: map, publicationId };
   }
   return { publications, apply };
 }

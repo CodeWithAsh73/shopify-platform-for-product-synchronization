@@ -13,7 +13,9 @@ import { provider } from './provider.js';
 
 const uuid = z.string().uuid();
 const publication = z.string().regex(/^gid:\/\/shopify\/Publication\/\d+$/);
-const request = z.object({ expectedRevision: z.number().int().positive(), publicationId: publication.nullable() }).strict();
+const request = z.object({ expectedRevision: z.number().int().positive(), publicationId: publication.nullable(),
+  preservePublished: z.boolean().optional() }).strict()
+  .refine(v => !v.preservePublished || !v.publicationId, 'Choose one publication mode.');
 const ticket = z.object({ organizationId: uuid, listingId: uuid, dispatch: z.number().int().positive() }).strict();
 type Ticket = z.infer<typeof ticket>;
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -76,18 +78,21 @@ export function publishingRoutes(db: PrismaClient, c: ServerConfig): Router {
         fail(409, 'LISTING_UNAVAILABLE', 'Choose an enabled listing for a connected live store.');
       if (l.desiredRevision !== v.expectedRevision || !l.versions[0])
         fail(409, 'REVISION_CONFLICT', 'Refresh the listing before sending.');
-      if (!l.store.scopes.includes('write_products') || (v.publicationId && !l.store.scopes.includes('write_publications')))
-        fail(422, 'SCOPE_MISSING', 'The store is missing the required Shopify permissions.');
       draft(l.versions[0].snapshot);
       const prior = await tx.shopifyDelivery.findUnique({ where: { listingId } });
+      const publicationId = v.preservePublished
+        ? prior?.state === 'VERIFIED' && prior.productGid ? prior.publicationId : null
+        : v.publicationId;
+      if (!l.store.scopes.includes('write_products') || (publicationId && !l.store.scopes.includes('write_publications')))
+        fail(422, 'SCOPE_MISSING', 'The store is missing the required Shopify permissions.');
       if (!prior && l.appliedRevision > 0)
         fail(409, 'MAPPING_REQUIRED', 'This listing has a previous delivery. Its Shopify mapping needs review.');
       if (prior && ['PENDING','LEASED','PROCESSING','RETRY'].includes(prior.state)) {
-        if (prior.revision === v.expectedRevision && prior.publicationId === v.publicationId)
+        if (prior.revision === v.expectedRevision && prior.publicationId === publicationId)
           return { state: prior.state };
         fail(409, 'DELIVERY_BUSY', 'Wait for the current delivery to finish.');
       }
-      const fields = { revision: v.expectedRevision, requestedBy: actor, publicationId: v.publicationId,
+      const fields = { revision: v.expectedRevision, requestedBy: actor, publicationId,
         state: 'PENDING', attempts: 0, availableAt: new Date(), leaseUntil: null, result: null,
         // A verified create is settled. Older workers also marked a missing
         // mapped product before starting a replacement.
@@ -97,7 +102,7 @@ export function publishingRoutes(db: PrismaClient, c: ServerConfig): Router {
       else await tx.shopifyDelivery.create({ data: { listingId, organizationId: org, storeId: l.storeId, ...fields } });
       await tx.outboxEvent.create({ data: { organizationId: org, aggregateId: listingId, revision: v.expectedRevision,
         type: 'shopify.publish.requested', state: 'RECORDED', idempotencyKey: 'shopify-request:' + randomUUID(),
-        payload: { listingId, storeId: l.storeId, publicationId: v.publicationId, actorId: actor } } });
+        payload: { listingId, storeId: l.storeId, publicationId, actorId: actor } } });
       await tx.auditLog.create({ data: { organizationId: org, actorId: actor, action: 'shopify.publish.requested.' + listingId } });
       return { state: 'PENDING' };
     }, { timeout: 15000 });

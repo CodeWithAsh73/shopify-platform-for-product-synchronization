@@ -8,8 +8,8 @@ import './bulk-shopify-dialog.css';
 type Store = { id: string; domain: string; currency: string; status: string; simulation?: boolean };
 type Listing = { id: string; storeId: string; title: string; desiredRevision: number; enabled: boolean;
   variants: { price: string | null; label: string }[] };
-type Delivery = { publicationId: string | null; state: string; result: string | null } | null;
-type Prepared = { store: Store; listing?: Listing; publicationId: string | null; error?: string; result?: string };
+type Delivery = { publicationId: string | null; productGid: string | null; state: string; result: string | null } | null;
+type Prepared = { store: Store; listing?: Listing; error?: string; result?: string };
 
 export function BulkShopifyDialog({ org, productId, revision, title, stores, close }: {
   org: string; productId: string; revision: number; title: string; stores: Store[]; close: () => void;
@@ -19,8 +19,6 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
   const live = stores.filter(s => s.simulation === false && s.status === 'connected');
   const [selected, setSelected] = useState<string[]>([]);
   const [applyPolicy, setApplyPolicy] = useState(true);
-  const [updatePublished, setUpdatePublished] = useState(false);
-  const [draftPublished, setDraftPublished] = useState(false);
   const [prepared, setPrepared] = useState<Prepared[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -73,7 +71,7 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
       const settings = applyPolicy ? await api<{ stores: { id: string; version: number | null }[] }>(root + '/regional') : null;
       const results: Prepared[] = [];
       for (const store of live.filter(s => selected.includes(s.id))) {
-        const row: Prepared = { store, publicationId: null };
+        const row: Prepared = { store };
         try {
           let l = current.listings.find(x => x.storeId === store.id);
           if (!l || !l.enabled) throw Error('Listing is missing or paused.');
@@ -88,11 +86,6 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
             }
           }
           row.listing = l;
-          const { delivery } = await api<{ delivery: Delivery }>(root + '/shopify-publishing/listings/' + l.id);
-          if (delivery?.publicationId) {
-            if (!updatePublished && !draftPublished) throw Error('Previously published. Choose a delivery option for this store.');
-            if (updatePublished) row.publicationId = delivery.publicationId;
-          }
           if (l.variants.some(v => v.price === null)) throw Error('Set local prices or a matching exchange-rate policy.');
         } catch (e) { row.error = message(e); }
         results.push(row);
@@ -109,7 +102,7 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
       if (row.error || !row.listing) { results.push(row); continue; }
       try {
         const r = await api<{ state: string }>(root + '/shopify-publishing/listings/' + row.listing.id, {
-          method: 'POST', body: JSON.stringify({ expectedRevision: row.listing.desiredRevision, publicationId: row.publicationId }),
+          method: 'POST', body: JSON.stringify({ expectedRevision: row.listing.desiredRevision, publicationId: null, preservePublished: true }),
         });
         results.push({ ...row, result: r.state });
       } catch (e) { results.push({ ...row, error: message(e) }); }
@@ -149,22 +142,18 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
           <div className="bulk-options">
             <label><input type="checkbox" checked={applyPolicy} onChange={e => setApplyPolicy(e.target.checked)} />
               <span><strong>Apply saved pricing policies</strong><small>Use each store’s saved exchange rate and markup.</small></span></label>
-            <label><input type="checkbox" checked={updatePublished} onChange={e => { setUpdatePublished(e.target.checked); if (e.target.checked) setDraftPublished(false); }} />
-              <span><strong>Include previously published products</strong><small>Update products on their recorded Shopify channel.</small></span></label>
-            <label><input type="checkbox" checked={draftPublished} onChange={e => { setDraftPublished(e.target.checked); if (e.target.checked) setUpdatePublished(false); }} />
-              <span><strong>Send previously published products as drafts</strong><small>Recreate removed products as drafts. Active products require a channel update.</small></span></label>
           </div>
         </section>
-        <p className="bulk-note">Preparing creates missing local listings. Approve regional copy first to include it in delivery.</p>
+        <p className="bulk-note">Existing published products update on their recorded channel. Missing Shopify products are recreated as drafts. Approve regional copy first to include it in delivery.</p>
       </> : <>
         <section className="bulk-section" aria-labelledby="bulk-review-title">
           <h3 id="bulk-review-title">{sent ? 'Queue results' : 'Review destinations'}</h3>
-          <p>Review titles and prices before sending. New products are sent as drafts.</p>
+          <p>Review titles and prices before sending. New or removed products are sent as drafts.</p>
           <div className="bulk-store-list">
             {prepared.map(row => <article className="bulk-result" key={row.store.id}>
               <strong>{row.store.domain}</strong>
               {row.listing && <><p>{row.listing.title}</p><p>{row.store.currency} {row.listing.variants.map(v => v.price ?? 'Needs price').join(' / ')}</p></>}
-              <small className={row.error ? 'bulk-error' : ''}>{row.error ?? (row.result ? deliveryMessage(row.result) : row.publicationId ? 'Update published product' : 'Send as draft')}</small>
+              <small className={row.error ? 'bulk-error' : ''}>{row.error ?? (row.result ? deliveryMessage(row.result) : 'Update existing product or create a draft')}</small>
             </article>)}
           </div>
         </section>

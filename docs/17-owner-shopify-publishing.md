@@ -31,13 +31,12 @@ approve activation. Existing channel settings can affect visibility elsewhere.
 The dialog shows the delivery state. Each changed revision requires a new
 request.
 
-If a mapped product was manually deleted in Shopify, send the listing as a
-draft to recreate it. The worker first checks the stable listing identity for
-an existing replacement, then records the new product and variant IDs after
-verification. An uncertain create remains blocked for reconciliation. For bulk
-delivery, select **Send previously published products as drafts** when needed.
-An active product still requires a channel update. Recreated products remain
-drafts until explicitly approved for publication.
+Bulk delivery automatically uses the recorded channel for verified published
+products. The worker checks the Shopify ID and stable listing identity. If the
+mapped product was deleted, it recreates the product as a draft and records
+the new product and variant IDs after verification. Recreated products remain
+drafts until explicitly approved for publication. An uncertain create remains
+blocked for reconciliation. No delivery option is needed for recovery.
 
 Sending an unchanged revision checks Shopify again. The bulk dialog shows each
 store's delivery state and reports blocked or superseded deliveries.

@@ -47,12 +47,16 @@ it('does not issue a create when a previous attempt has an uncertain outcome', a
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 it('rejects a foreign publication before any mutation', async () => {
-  const fetchMock = vi.fn(async () => reply({ publications: { nodes: [], pageInfo: { hasNextPage: false } } }));
+  const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+    const { query } = JSON.parse(String(init.body));
+    return query.includes('productByIdentifier') ? reply({ productByIdentifier: null })
+      : reply({ publications: { nodes: [], pageInfo: { hasNextPage: false } } });
+  });
   vi.stubGlobal('fetch', fetchMock);
   const adapter = liveAdapter(config, 'example.myshopify.com', 'test-token');
   await expect(adapter.apply(draft, null, 'gid://shopify/Publication/1', {}, async () => {}))
     .rejects.toMatchObject({ code: 'PUBLICATION_MISMATCH' });
-  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 it('recreates a deleted mapped product as a draft and replaces its variant mapping', async () => {
@@ -78,27 +82,28 @@ it('recreates a deleted mapped product as a draft and replaces its variant mappi
   }));
   const begin = vi.fn(async () => {});
   const result = await liveAdapter(config, 'example.myshopify.com', 'test-token')
-    .apply(draft, 'gid://shopify/Product/1', null, { [draft.variants[0]!.id]: 'gid://shopify/ProductVariant/1' }, begin);
+    .apply(draft, 'gid://shopify/Product/1', 'gid://shopify/Publication/1', { [draft.variants[0]!.id]: 'gid://shopify/ProductVariant/1' }, begin);
   expect(begin).toHaveBeenCalledOnce();
   expect(result.productGid).toBe(product.id);
+  expect(result.publicationId).toBeNull();
   expect(result.variantMap[draft.variants[0]!.id]).toBe('gid://shopify/ProductVariant/10');
   expect(queries.some(q => q.includes('publishablePublish'))).toBe(false);
 });
 
-it('requires draft selection when a previously published product is missing', async () => {
+it('blocks a conflicting replacement identity without publishing or creating', async () => {
   const queries: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
     const { query } = JSON.parse(String(init.body));
     queries.push(query);
-    if (query.includes('publications(')) return reply({ publications: {
-      nodes: [{ id: 'gid://shopify/Publication/1', name: 'Online Store' }], pageInfo: { hasNextPage: false },
-    } });
-    return query.includes('productByIdentifier') ? reply({ productByIdentifier: null }) : reply({ product: null });
+    return query.includes('productByIdentifier')
+      ? reply({ productByIdentifier: { id: 'gid://shopify/Product/2', status: 'DRAFT', title: draft.title,
+        metafield: { value: randomUUID() }, options: [], variants: { nodes: [], pageInfo: { hasNextPage: false } } } })
+      : reply({ product: null });
   }));
   const begin = vi.fn(async () => {});
   await expect(liveAdapter(config, 'example.myshopify.com', 'test-token')
     .apply(draft, 'gid://shopify/Product/1', 'gid://shopify/Publication/1', {}, begin))
-    .rejects.toMatchObject({ code: 'RECREATE_AS_DRAFT' });
+    .rejects.toMatchObject({ code: 'IDENTITY_MISMATCH' });
   expect(begin).not.toHaveBeenCalled();
   expect(queries.some(q => q.includes('productSet('))).toBe(false);
 });
