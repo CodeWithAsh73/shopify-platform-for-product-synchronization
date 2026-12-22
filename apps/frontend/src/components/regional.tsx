@@ -2,6 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api, type Organization } from "../lib/auth";
+import { LoaderCircle } from "lucide-react";
+import { ReviewDeleteDialog } from "./review-delete-dialog";
 import "./regional.css";
 
 const markets = ['US', 'IN', 'GB', 'CA', 'AU', 'NZ', 'SG', 'AE', 'ZA', 'IE', 'DE', 'FR', 'ES', 'IT', 'JP', 'BR', 'MX', 'NL'];
@@ -94,7 +96,7 @@ export function Regional({
     [title, setTitle] = useState(""),
     [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
-  const [deleteReviewId, setDeleteReviewId] = useState<string | null>(null);
+  const [deleteReview, setDeleteReview] = useState<Candidate | null>(null);
   const rateLookup = useMutation({
     mutationFn: (id: string) => api<{ rate: string; source: string; observedAt: string }>(base + "/stores/" + id + "/exchange-rate", { method: "POST" }),
     onSuccess: (r, id) => {
@@ -151,12 +153,12 @@ export function Regional({
         "Request failed. Check the settings and reload if the revision changed.",
       ),
   });
-  const deleteReview = useMutation({
+  const deleteMutation = useMutation({
     mutationFn: (id: string) => api(base + "/candidates/" + id, { method: "DELETE" }),
     onSuccess: async () => {
-      setDeleteReviewId(null);
-      setMessage("Rejected review deleted from the list.");
       await q.refetch();
+      setDeleteReview(null);
+      setMessage("Review deleted from the list.");
     },
     onError: e => setMessage(e.message),
   });
@@ -551,7 +553,9 @@ export function Regional({
             </details>
           </section>
           <section className="panel">
-            <div className="regional-step-heading"><span className="regional-step">5</span><h2>Review product copy</h2></div>
+            <div className="regional-step-heading"><span className="regional-step">5</span><h2>Review product copy</h2>
+              {q.isFetching && <span className="review-loading" role="status"><LoaderCircle className="review-spinner" size={16} /> Refreshing…</span>}
+            </div>
             <p>Compare original and suggested wording. Approve to update the local listing.</p>
             <div className="review-pagination">
               <button disabled={!candidateAfter} onClick={() => setCandidatePages(p => p.slice(0, -1))}>Previous reviews</button>
@@ -570,20 +574,26 @@ export function Regional({
                   <td><span className="review-status" data-state={c.state}>{c.state.toLowerCase()}</span></td>
                   <td><div className="review-actions">
                     {["OWNER", "ADMIN"].includes(org.role) && c.state === "PENDING" && <>
-                      <button className="primary" disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/approve", {})}>Approve</button>
-                      <button disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/reject", {})}>Reject</button>
+                      <button className="primary" disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/approve", {})}>
+                        {mutation.isPending && mutation.variables?.path === "/candidates/" + c.id + "/approve" &&
+                          <LoaderCircle className="review-spinner" size={15} />} Approve</button>
+                      <button disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/reject", {})}>
+                        {mutation.isPending && mutation.variables?.path === "/candidates/" + c.id + "/reject" &&
+                          <LoaderCircle className="review-spinner" size={15} />} Reject</button>
                     </>}
-                    {["OWNER", "ADMIN"].includes(org.role) && c.state === "REJECTED" && (deleteReviewId === c.id ? <>
-                      <span>Delete this review?</span>
-                      <button className="review-delete" disabled={deleteReview.isPending} onClick={() => deleteReview.mutate(c.id)}>Confirm delete</button>
-                      <button disabled={deleteReview.isPending} onClick={() => setDeleteReviewId(null)}>Cancel</button>
-                    </> : <button className="review-delete" onClick={() => setDeleteReviewId(c.id)}>Delete</button>)}
-                    {c.state === "APPROVED" && <small>Reviewed</small>}
+                    {["OWNER", "ADMIN"].includes(org.role) && ["APPROVED", "REJECTED"].includes(c.state) &&
+                      <button className="review-delete" disabled={deleteMutation.isPending} onClick={() => {
+                        deleteMutation.reset(); setDeleteReview(c);
+                      }}>Delete</button>}
                   </div></td>
                 </tr>)}</tbody>
               </table>
             </div>}
           </section>
+          {deleteReview && <ReviewDeleteDialog title={deleteReview.candidate.title} state={deleteReview.state}
+            busy={deleteMutation.isPending} error={deleteMutation.error?.message ?? null}
+            close={() => { if (!deleteMutation.isPending) setDeleteReview(null); }}
+            confirm={() => deleteMutation.mutate(deleteReview.id)} />}
         </div>
       )}
     </>

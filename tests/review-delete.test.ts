@@ -9,7 +9,7 @@ import type { CatalogError } from '../apps/backend/src/catalog-error.js';
 
 const express = createRequire(new URL('../apps/backend/package.json', import.meta.url))('express') as typeof import('express');
 
-it('only lets owners delete rejected reviews in their workspace and records the deletion', async () => {
+it('only lets owners and admins delete reviewed suggestions in their workspace and records the deletion', async () => {
   const org = randomUUID(), candidate = randomUUID(), user = randomUUID();
   let role = 'OWNER', state: string | null = 'REJECTED';
   const create = vi.fn(async () => ({}));
@@ -36,11 +36,13 @@ it('only lets owners delete rejected reviews in their workspace and records the 
     const remove = () => fetch(url, { method: 'DELETE' });
     role = 'EDITOR';
     expect((await remove()).status).toBe(403);
-    role = 'OWNER'; state = 'APPROVED';
+    role = 'OWNER'; state = 'PENDING';
     expect((await remove()).status).toBe(409);
     state = null;
     expect((await remove()).status).toBe(404);
     state = 'REJECTED';
+    expect((await remove()).status).toBe(200);
+    role = 'ADMIN'; state = 'APPROVED';
     expect((await remove()).status).toBe(200);
     expect(create).toHaveBeenCalledWith({ data: { organizationId: org, actorId: user, action: 'localization.delete.' + candidate } });
     expect(query.mock.calls.at(-1)?.[1]).toBe(org);

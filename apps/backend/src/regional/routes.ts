@@ -531,7 +531,7 @@ export function regionalRoutes(
       res.status(201).json({ id: candidateId });
     },
   );
-  // Retain the rejected candidate as an audit record. The deletion marker
+  // Retain reviewed candidates as audit records. The deletion marker
   // removes it from review without requiring table DELETE privileges.
   r.delete("/candidates/:candidateId", async (req, res) => {
     const { organizationId: org, role } = res.locals.member as { organizationId: string; role: string };
@@ -545,7 +545,8 @@ export function regionalRoutes(
         WHERE c.organization_id=${org}::uuid AND c.id=${id}::uuid
           AND (${includeLive} OR s.simulation=${simulation}) FOR UPDATE OF c`;
       if (!candidate) return fail(404, "NOT_FOUND", "Candidate not found.");
-      if (candidate.state !== "REJECTED") return fail(409, "STATE", "Only rejected reviews can be deleted.");
+      if (!["APPROVED", "REJECTED"].includes(candidate.state))
+        return fail(409, "STATE", "Only approved or rejected reviews can be deleted.");
       const action = "localization.delete." + id;
       const existing = await tx.auditLog.findFirst({ where: { organizationId: org, action }, select: { id: true } });
       if (!existing) await tx.auditLog.create({ data: { organizationId: org, actorId: req.identity!.userId, action } });

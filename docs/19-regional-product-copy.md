@@ -23,8 +23,9 @@ separate explicit send. Changing a store market invalidates old regional candida
 
 The **Review product copy** table shows original and suggested text, store,
 market and status. Owners and admins can approve or reject pending suggestions
-and delete rejected reviews from the table after confirmation. Deletion hides
-the rejected review while retaining its audit record.
+and delete approved or rejected reviews from the table after confirmation.
+Deletion hides the review while retaining its audit record. Deleting an approved
+review leaves the applied listing wording unchanged.
 
 ## Pricing
 
