@@ -83,6 +83,10 @@
 .bulk-options strong { font-weight: 600; }
 .bulk-note { margin-top: 16px; }
 .bulk-result { padding: 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.bulk-price-list { list-style: none; margin: 8px 0; padding: 0; }
+.bulk-price-list li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+.bulk-price-list li > span:last-child { text-align: right; }
+.bulk-price-list small { display: block; }
 .bulk-section .bulk-result p { margin: 4px 0; }
 .bulk-error, .bulk-result .bulk-error { color: #a12a35; }
 .bulk-dialog-footer {

@@ -32,6 +32,20 @@ const listing = {
   store: { domain: 'east.myshopify.com', currency: 'USD', status: 'connected', simulation: true },
 } as unknown as Parameters<typeof preview>[1];
 
+it('identifies manual prices and calculates the saved policy for inherited variants', () => {
+  const policy = { baseCurrency: 'USD', currency: 'INR', rate: '80', source: 'Test',
+    observedAt: '2026-12-18T00:00:00.000Z', fixed: '0', percent: '0', rounding: 'HALF_UP', version: 1 };
+  const regional = { ...listing, store: { ...listing.store, currency: 'INR' }, pricingPolicy: policy,
+    prices: [{ variantId: 'small', currency: 'INR', price: money('500') }] };
+  const result = preview(product, regional);
+  expect(result.baseCurrency).toBe('USD');
+  expect(result.variants.map(v => [v.price, v.priceSource])).toEqual([
+    ['500.000000', 'manual'], ['1596.000000', 'policy'],
+  ]);
+  const inherited = preview(product, { ...regional, prices: [{ ...regional.prices[0]!, price: null }] });
+  expect(inherited.variants[0]).toMatchObject({ price: '1200.000000', priceSource: 'policy' });
+});
+
 it('keeps local fields and exact regional prices through shared changes, including zero and blank values', () => {
   const edited = {
     ...product,

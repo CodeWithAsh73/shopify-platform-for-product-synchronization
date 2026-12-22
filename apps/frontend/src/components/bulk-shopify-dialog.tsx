@@ -7,7 +7,13 @@ import './bulk-shopify-dialog.css';
 
 type Store = { id: string; domain: string; currency: string; status: string; simulation?: boolean };
 type Listing = { id: string; storeId: string; title: string; desiredRevision: number; enabled: boolean;
-  variants: { price: string | null; label: string }[] };
+  baseCurrency: string; variants: { price: string | null; label: string; basePrice: string;
+    priceSource: 'manual' | 'policy' | 'catalog' | 'missing' }[] };
+
+function displayPrice(price: string | null, currency: string) {
+  if (price === null) return 'Needs price';
+  return currency + ' ' + Number(price).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+}
 type Delivery = { publicationId: string | null; productGid: string | null; state: string; result: string | null } | null;
 type Prepared = { store: Store; listing?: Listing; error?: string; result?: string };
 
@@ -152,7 +158,17 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
           <div className="bulk-store-list">
             {prepared.map(row => <article className="bulk-result" key={row.store.id}>
               <strong>{row.store.domain}</strong>
-              {row.listing && <><p>{row.listing.title}</p><p>{row.store.currency} {row.listing.variants.map(v => v.price ?? 'Needs price').join(' / ')}</p></>}
+              {row.listing && <><p>{row.listing.title}</p>
+                <ul className="bulk-price-list">{row.listing.variants.map(v => <li key={v.label}>
+                  <span>{v.label}</span><span>{displayPrice(v.price, row.store.currency)} <small>
+                    {v.priceSource === 'manual' ? 'Manual price' : v.priceSource === 'policy' ? 'Saved policy' : v.priceSource === 'catalog' ? 'Catalog price' : 'Missing price'}
+                    {' · Base ' + displayPrice(v.basePrice, row.listing!.baseCurrency)}
+                  </small></span>
+                </li>)}</ul>
+                {row.listing.variants.some(v => v.priceSource === 'manual') && <p className="bulk-note">
+                  Manual prices take priority. To replace them, open Pricing and localization → Store prices.
+                </p>}
+              </>}
               <small className={row.error ? 'bulk-error' : ''}>{row.error ?? (row.result ? deliveryMessage(row.result) : 'Update existing product or create a draft')}</small>
             </article>)}
           </div>

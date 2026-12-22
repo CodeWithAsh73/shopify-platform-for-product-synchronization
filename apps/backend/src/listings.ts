@@ -101,6 +101,9 @@ export function preview(product: Product, l: Listing) {
       override,
       overrideCurrency: p?.currency ?? null,
       price,
+      priceSource: price === null ? 'missing' : override !== null ? 'manual'
+        : policy && policy.baseCurrency === product.baseCurrency && policy.currency === l.store.currency
+          ? 'policy' : 'catalog',
     };
   });
   return {
@@ -115,6 +118,7 @@ export function preview(product: Product, l: Listing) {
     publicationState: l.publicationState,
     enabled: l.enabled,
     currency: l.store.currency,
+    baseCurrency: product.baseCurrency,
     pricingPolicy: policy,
     titleOverride: l.titleOverride,
     descriptionOverride: l.descriptionOverride,

@@ -111,7 +111,8 @@ export function regionalRoutes(
     const { organizationId: org, role } = res.locals.member as { organizationId: string; role: string };
     if (!['OWNER', 'ADMIN'].includes(role)) return fail(403, 'FORBIDDEN', 'Store pricing requires an owner or admin.');
     const id = parse(uuid, req.params.storeId);
-    const input = parse(z.object({ version: rev, after: uuid.nullable().default(null) }).strict(), req.body);
+    const input = parse(z.object({ version: rev, after: uuid.nullable().default(null),
+      replaceOverrides: z.boolean().default(false) }).strict(), req.body);
     const store = await db.store.findFirst({ where: { organizationId: org, id, ...storeScope } });
     const p = await db.regionalPolicy.findUnique({ where: { organizationId_storeId: { organizationId: org, storeId: id } } });
     const policy = p && policySnapshot({ ...(p.policy as object), version: p.version });
@@ -120,7 +121,7 @@ export function regionalRoutes(
     const rows = await db.productListing.findMany({ where: { organizationId: org, storeId: id, enabled: true,
       product: { archivedAt: null }, ...(input.after ? { id: { gt: input.after } } : {}) },
       orderBy: { id: 'asc' }, take: 11, select: { id: true, productId: true } });
-    let applied = 0, skipped = 0;
+    let applied = 0, skipped = 0, replaced = 0;
     for (const row of rows.slice(0, 10)) {
       const result = await db.$transaction(async tx => {
         const [locked] = await tx.$queryRaw<{ revision: number }[]>`SELECT revision FROM products WHERE organization_id=${org}::uuid AND id=${row.productId}::uuid AND archived_at IS NULL FOR UPDATE`;
@@ -129,16 +130,21 @@ export function regionalRoutes(
         if (currentPolicy?.version !== policy.version) return fail(409, 'POLICY', 'Store pricing changed. Restart the update.');
         const product = await tx.product.findFirstOrThrow({ where: { organizationId: org, id: row.productId }, include: { variants: true } });
         const listing = await tx.productListing.findFirst({ where: { organizationId: org, id: row.id, storeId: id, enabled: true }, include: details });
-        if (!listing || product.baseCurrency !== policy.baseCurrency || policySnapshot(listing.pricingPolicy)?.version === policy.version) return false;
+        if (!listing || product.baseCurrency !== policy.baseCurrency) return null;
+        const overrideCount = input.replaceOverrides ? await tx.listingPrice.updateMany({
+          where: { organizationId: org, productId: row.productId, listingId: row.id, price: { not: null } },
+          data: { price: null },
+        }) : { count: 0 };
+        if (!overrideCount.count && policySnapshot(listing.pricingPolicy)?.version === policy.version) return null;
         await tx.productListing.updateMany({ where: { organizationId: org, id: row.id },
           data: { pricingPolicy: policy as Prisma.InputJsonValue, desiredRevision: { increment: 1 } } });
         const updated = await tx.productListing.findFirstOrThrow({ where: { organizationId: org, id: row.id }, include: details });
         await record(tx, product, [updated], req.identity!.userId, 'listing.pricing');
-        return true;
+        return { replaced: overrideCount.count };
       });
-      if (result) applied++; else skipped++;
+      if (result) { applied++; replaced += result.replaced; } else skipped++;
     }
-    res.json({ applied, skipped, next: rows.length > 10 ? rows[9]!.id : null });
+    res.json({ applied, skipped, replaced, next: rows.length > 10 ? rows[9]!.id : null });
   });
   r.get("/", async (req, res) => {
     const org = res.locals.member.organizationId as string;

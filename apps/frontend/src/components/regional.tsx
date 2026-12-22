@@ -96,6 +96,7 @@ export function Regional({
     [title, setTitle] = useState(""),
     [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
+  const [replaceOverrides, setReplaceOverrides] = useState(false);
   const [deleteReview, setDeleteReview] = useState<Candidate | null>(null);
   const rateLookup = useMutation({
     mutationFn: (id: string) => api<{ rate: string; source: string; observedAt: string }>(base + "/stores/" + id + "/exchange-rate", { method: "POST" }),
@@ -109,17 +110,17 @@ export function Regional({
     onError: e => setMessage(e.message),
   });
   const applyPrices = useMutation({
-    mutationFn: async ({ id, version }: { id: string; version: number }) => {
-      let after: string | null = null, applied = 0, skipped = 0;
+    mutationFn: async ({ id, version, replace }: { id: string; version: number; replace: boolean }) => {
+      let after: string | null = null, applied = 0, skipped = 0, replaced = 0;
       do {
-        const r: { applied: number; skipped: number; next: string | null } = await api(base + "/stores/" + id + "/pricing/apply", {
-          method: "POST", body: JSON.stringify({ version, after }),
+        const r: { applied: number; skipped: number; replaced: number; next: string | null } = await api(base + "/stores/" + id + "/pricing/apply", {
+          method: "POST", body: JSON.stringify({ version, after, replaceOverrides: replace }),
         });
-        applied += r.applied; skipped += r.skipped; after = r.next;
+        applied += r.applied; skipped += r.skipped; replaced += r.replaced; after = r.next;
       } while (after);
-      return { applied, skipped };
+      return { applied, skipped, replaced };
     },
-    onSuccess: async r => { setMessage(`Pricing applied to ${r.applied} listings; ${r.skipped} unchanged or incompatible.`); await q.refetch(); },
+    onSuccess: async r => { setMessage(`Pricing applied to ${r.applied} listings. ${r.replaced} manual prices replaced; ${r.skipped} unchanged or incompatible.`); setReplaceOverrides(false); await q.refetch(); },
     onError: async e => { setMessage(e.message + " Some listings may have been updated."); await q.refetch(); },
   });
   const [region, setRegion] = useState("");
@@ -205,6 +206,7 @@ export function Regional({
     setRegion(selected?.contentRegion ?? "");
     loadPolicy(selected);
     setMessage("");
+    setReplaceOverrides(false);
   }
   const examplePrice = 100 * Number(rate) * (1 + Number(percent) / 100) + Number(fixed);
   function save(e: FormEvent) {
@@ -375,11 +377,19 @@ export function Regional({
               >
                 Save price settings
               </button>
+              <label className="pricing-override-choice">
+                <input type="checkbox" checked={replaceOverrides} onChange={e => setReplaceOverrides(e.target.checked)} />
+                <span>Replace manual variant prices <small>Use the saved policy for all existing listings in this store.</small></span>
+              </label>
               <button type="button" disabled={!store?.version || applyPrices.isPending || !["OWNER", "ADMIN"].includes(org.role)}
-                onClick={() => { if (store?.version) { setMessage(""); applyPrices.mutate({ id: store.id, version: store.version }); } }}>
+                onClick={() => {
+                  if (!store?.version) return;
+                  if (replaceOverrides && !window.confirm("Replace all manual variant prices in this store with the saved pricing policy?")) return;
+                  setMessage(""); applyPrices.mutate({ id: store.id, version: store.version, replace: replaceOverrides });
+                }}>
                 {applyPrices.isPending ? "Applying…" : "Apply saved prices to existing variants"}
               </button>
-              <small>New listings use the saved policy automatically. Manual variant prices remain unchanged.</small>
+              <small>Manual prices take priority unless you select the replacement option. New listings use the saved policy automatically.</small>
             </form>
           </section>
           </div>

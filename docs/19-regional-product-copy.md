@@ -36,8 +36,11 @@ rate, date, markup, fixed amount and rounding, then save. The reference rate is
 not a live trading quote. Refresh and save it when needed.
 
 New listings inherit the saved policy automatically. Select **Apply saved policy
-to all store variants** to update existing listings in batches. Explicit manual
-variant prices retain priority. The price is base price × rate × (1 + markup/100)
+to all store variants** to update existing listings in batches. Select **Replace
+manual variant prices** and confirm if the saved policy should replace existing
+manual prices for that store. Otherwise manual prices retain priority. The
+Shopify destination review identifies each price's source and catalog base price.
+The price is base price × rate × (1 + markup/100)
 + fixed amount, rounded to the currency's precision. Policies are versioned and
 central price edits recalculate inherited prices.
 

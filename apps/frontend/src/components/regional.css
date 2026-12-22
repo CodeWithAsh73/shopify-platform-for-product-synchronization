@@ -32,6 +32,21 @@
 .regional-form textarea {
   min-height: 90px;
 }
+.regional-form .pricing-override-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.regional-form .pricing-override-choice input[type="checkbox"] {
+  appearance: auto;
+  accent-color: var(--teal);
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+.pricing-override-choice small { display: block; font-weight: 400; }
 
 .regional-workspace {
   display: grid;
