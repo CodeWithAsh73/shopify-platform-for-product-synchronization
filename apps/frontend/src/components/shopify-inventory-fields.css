@@ -3,7 +3,7 @@
 .shopify-inventory .inventory-toggle { display: flex; align-items: center; gap: 8px; }
 .shopify-inventory input[type="checkbox"] { appearance: auto; width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--teal); }
 .shopify-inventory p { color: var(--muted); font-size: 13px; line-height: 1.45; }
-.shopify-inventory p[role="alert"], .shopify-inventory p.warning { color: #a52929; }
+.shopify-inventory p[role="alert"] { color: #a52929; }
 .shopify-inventory label:not(.inventory-toggle) { display: grid; gap: 5px; margin: 8px 0; }
 .shopify-inventory .inventory-rows label { grid-template-columns: 1fr minmax(100px, 1fr); align-items: center; }
 .shopify-inventory input[type="number"], .shopify-inventory select { min-width: 0; width: 100%; padding: 8px; }
