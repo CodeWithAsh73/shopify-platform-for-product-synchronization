@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Store as StoreIcon, X } from 'lucide-react';
 import { api } from '../lib/auth';
 import { deliveryMessage } from '../lib/shopify-delivery';
+import { ShopifyInventoryFields, inventoryPayload, type InventoryChoice } from './shopify-inventory-fields';
 import './bulk-shopify-dialog.css';
 
 type Store = { id: string; domain: string; currency: string; status: string; simulation?: boolean };
 type Listing = { id: string; storeId: string; title: string; desiredRevision: number; enabled: boolean;
-  baseCurrency: string; variants: { price: string | null; label: string; basePrice: string;
+  baseCurrency: string; variants: { id: string; price: string | null; label: string; basePrice: string;
     priceSource: 'manual' | 'policy' | 'catalog' | 'missing' }[] };
 
 function displayPrice(price: string | null, currency: string) {
@@ -29,6 +30,7 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(false);
+  const [inventory, setInventory] = useState<Record<string, InventoryChoice | null>>({});
   const [statusWarning, setStatusWarning] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -97,18 +99,23 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
         results.push(row);
       }
       setPrepared(results);
+      setInventory({});
     } catch (e) { setError(message(e)); }
     finally { setBusy(false); }
   }
   async function send() {
     if (!prepared) return;
+    if (prepared.some(row => inventoryPayload(inventory[row.store.id] ?? null) === null)) {
+      setError('Choose a location and enter at least one valid quantity for each enabled store.'); return;
+    }
     setBusy(true); setError('');
     const results: Prepared[] = [];
     for (const row of prepared) {
       if (row.error || !row.listing) { results.push(row); continue; }
       try {
         const r = await api<{ state: string }>(root + '/shopify-publishing/listings/' + row.listing.id, {
-          method: 'POST', body: JSON.stringify({ expectedRevision: row.listing.desiredRevision, publicationId: null, preservePublished: true }),
+          method: 'POST', body: JSON.stringify({ expectedRevision: row.listing.desiredRevision, publicationId: null, preservePublished: true,
+            inventory: inventoryPayload(inventory[row.store.id] ?? null) }),
         });
         results.push({ ...row, result: r.state });
       } catch (e) { results.push({ ...row, error: message(e) }); }
@@ -168,6 +175,9 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
                 {row.listing.variants.some(v => v.priceSource === 'manual') && <p className="bulk-note">
                   Manual prices take priority. To replace them, open Pricing and localization → Store prices.
                 </p>}
+                {!sent && !row.error && <ShopifyInventoryFields org={org} storeId={row.store.id} variants={row.listing.variants}
+                  value={inventory[row.store.id] ?? null} disabled={busy}
+                  onChange={value => setInventory(current => ({ ...current, [row.store.id]: value }))} />}
               </>}
               <small className={row.error ? 'bulk-error' : ''}>{row.error ?? (row.result ? deliveryMessage(row.result) : 'Update existing product or create a draft')}</small>
             </article>)}
@@ -184,7 +194,8 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
           {busy ? 'Preparing…' : 'Prepare selected stores'}</button></>
         : sent ? <button className="primary" type="button" onClick={close}>Done</button>
         : <><button className="bulk-secondary" type="button" disabled={busy} onClick={() => setPrepared(null)}>Back</button>
-          <button className="primary" type="button" disabled={busy || !prepared.some(r => !r.error && r.listing)} onClick={() => void send()}>
+          <button className="primary" type="button" disabled={busy || !prepared.some(r => !r.error && r.listing) ||
+            prepared.some(row => inventoryPayload(inventory[row.store.id] ?? null) === null)} onClick={() => void send()}>
             {busy ? 'Queuing…' : 'Send ready stores to Shopify'}</button></>}
     </footer>
   </dialog>;

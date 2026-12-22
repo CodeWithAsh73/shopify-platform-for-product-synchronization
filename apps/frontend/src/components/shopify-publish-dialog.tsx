@@ -4,10 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { api } from '../lib/auth';
 import { deliveryMessage } from '../lib/shopify-delivery';
+import { ShopifyInventoryFields, inventoryPayload, type InventoryChoice } from './shopify-inventory-fields';
 
 type Delivery = { state: string; result: string | null; revision: number; productGid: string | null };
-export function ShopifyPublishDialog({ org, listingId, storeId, revision, title, domain, close }: {
-  org: string; listingId: string; storeId: string; revision: number; title: string; domain: string; close: () => void;
+export function ShopifyPublishDialog({ org, listingId, storeId, revision, title, domain, variants, close }: {
+  org: string; listingId: string; storeId: string; revision: number; title: string; domain: string;
+  variants: { id: string; label: string }[]; close: () => void;
 }) {
   const root = '/organizations/' + org + '/shopify-publishing';
   const [channel, setChannel] = useState('');
@@ -16,6 +18,7 @@ export function ShopifyPublishDialog({ org, listingId, storeId, revision, title,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [inventory, setInventory] = useState<InventoryChoice | null>(null);
   const channels = useQuery({ queryKey: ['shopify-publications', org, storeId],
     queryFn: () => api<{ publications: { id: string; name: string }[] }>(root + '/stores/' + storeId + '/publications'),
     enabled: chooseChannel, retry: false });
@@ -28,8 +31,10 @@ export function ShopifyPublishDialog({ org, listingId, storeId, revision, title,
   async function send() {
     setBusy(true); setError('');
     try {
+      const quantities = inventoryPayload(inventory);
+      if (quantities === null) throw Error('Choose a location and enter at least one valid quantity.');
       await api(root + '/listings/' + listingId, { method: 'POST',
-        body: JSON.stringify({ expectedRevision: revision, publicationId: chooseChannel ? channel : null }) });
+        body: JSON.stringify({ expectedRevision: revision, publicationId: chooseChannel ? channel : null, inventory: quantities }) });
       setSubmitted(true);
       await status.refetch();
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not queue this listing.'); }
@@ -61,8 +66,9 @@ export function ShopifyPublishDialog({ org, listingId, storeId, revision, title,
         <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
           I approve activating and publishing this product.</label>
       </>}
+      <ShopifyInventoryFields org={org} storeId={storeId} variants={variants} value={inventory} onChange={setInventory} disabled={busy} />
       {error && <p role="alert" className="error">{error}</p>}
-      <button className="primary" disabled={busy || (chooseChannel && (!channel || !confirmed))}
+      <button className="primary" disabled={busy || inventoryPayload(inventory) === null || (chooseChannel && (!channel || !confirmed))}
         onClick={() => void send()}>{busy ? 'Queuing…' : chooseChannel ? 'Approve and publish' : 'Send draft'}</button>
     </>}
   </div></div>;

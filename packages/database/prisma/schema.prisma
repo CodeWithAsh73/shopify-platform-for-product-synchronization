@@ -214,6 +214,8 @@ model ProductListing {
 }
 
 model ShopifyDelivery {
+  inventoryRequest Json? @map("inventory_request")
+  inventoryPlan    Json? @map("inventory_plan")
   listingId       String @id @db.Uuid @map("listing_id")
   organizationId String @db.Uuid @map("organization_id")
   storeId        String @db.Uuid @map("store_id")

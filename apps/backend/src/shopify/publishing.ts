@@ -1,7 +1,7 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import type { PrismaClient } from '@relay/database';
+import { Prisma, type PrismaClient } from '@relay/database';
 import type { ServerConfig } from '@relay/config';
 import { findMembership } from '../organizations.js';
 import { CatalogError } from '../catalog-error.js';
@@ -10,11 +10,12 @@ import { liveToken } from './live-stores.js';
 import { liveAdapter, type LiveDraft } from './live-adapter.js';
 import { fail } from './security.js';
 import { provider } from './provider.js';
+import { inventoryInput, inventoryRequest, inventoryPlan } from './inventory.js';
 
 const uuid = z.string().uuid();
 const publication = z.string().regex(/^gid:\/\/shopify\/Publication\/\d+$/);
 const request = z.object({ expectedRevision: z.number().int().positive(), publicationId: publication.nullable(),
-  preservePublished: z.boolean().optional() }).strict()
+  preservePublished: z.boolean().optional(), inventory: inventoryInput.optional() }).strict()
   .refine(v => !v.preservePublished || !v.publicationId, 'Choose one publication mode.');
 const ticket = z.object({ organizationId: uuid, listingId: uuid, dispatch: z.number().int().positive() }).strict();
 type Ticket = z.infer<typeof ticket>;
@@ -55,6 +56,15 @@ export function publishingRoutes(db: PrismaClient, c: ServerConfig): Router {
       fail(422, 'SCOPE_MISSING', 'Grant Shopify write_publications access to publish.');
     res.json({ publications: await liveAdapter(c, store.domain, token).publications() });
   });
+  router.get('/stores/:storeId/locations', async (req, res) => {
+    enabled(c);
+    const org = parse(uuid, (req.params as Record<string,string>).id);
+    await authorize(db, { organizationId: org, userId: req.identity!.userId });
+    const { store, token } = await liveToken(db, c, org, parse(uuid, req.params.storeId));
+    if (!store.scopes.includes('write_inventory') || !store.scopes.includes('read_locations'))
+      fail(422, 'SCOPE_MISSING', 'Reconnect with Shopify inventory and location permissions.');
+    res.json({ locations: await liveAdapter(c, store.domain, token).locations() });
+  });
   router.get('/listings/:listingId', async (req, res) => {
     const row = await db.shopifyDelivery.findFirst({
       where: { organizationId: parse(uuid, (req.params as Record<string,string>).id), listingId: parse(uuid, req.params.listingId) },
@@ -78,22 +88,28 @@ export function publishingRoutes(db: PrismaClient, c: ServerConfig): Router {
         fail(409, 'LISTING_UNAVAILABLE', 'Choose an enabled listing for a connected live store.');
       if (l.desiredRevision !== v.expectedRevision || !l.versions[0])
         fail(409, 'REVISION_CONFLICT', 'Refresh the listing before sending.');
-      draft(l.versions[0].snapshot);
+      const snapshot = draft(l.versions[0].snapshot);
       const prior = await tx.shopifyDelivery.findUnique({ where: { listingId } });
       const publicationId = v.preservePublished
         ? prior?.state === 'VERIFIED' && prior.productGid ? prior.publicationId : null
         : v.publicationId;
       if (!l.store.scopes.includes('write_products') || (publicationId && !l.store.scopes.includes('write_publications')))
         fail(422, 'SCOPE_MISSING', 'The store is missing the required Shopify permissions.');
+      if (v.inventory && (!l.store.scopes.includes('write_inventory') || !l.store.scopes.includes('read_locations')))
+        fail(422, 'SCOPE_MISSING', 'Reconnect with Shopify inventory and location permissions.');
+      if (v.inventory?.quantities.some(q => !snapshot.variants.some(variant => variant.id === q.variantId)))
+        fail(422, 'VARIANT_MISSING', 'Inventory must refer to variants in this listing.');
       if (!prior && l.appliedRevision > 0)
         fail(409, 'MAPPING_REQUIRED', 'This listing has a previous delivery. Its Shopify mapping needs review.');
       if (prior && ['PENDING','LEASED','PROCESSING','RETRY'].includes(prior.state)) {
-        if (prior.revision === v.expectedRevision && prior.publicationId === publicationId)
+        if (prior.revision === v.expectedRevision && prior.publicationId === publicationId && !v.inventory && !prior.inventoryRequest)
           return { state: prior.state };
         fail(409, 'DELIVERY_BUSY', 'Wait for the current delivery to finish.');
       }
       const fields = { revision: v.expectedRevision, requestedBy: actor, publicationId,
         state: 'PENDING', attempts: 0, availableAt: new Date(), leaseUntil: null, result: null,
+        inventoryRequest: v.inventory ? { ...v.inventory, operationId: randomUUID() } : Prisma.DbNull,
+        inventoryPlan: Prisma.DbNull,
         // A verified create is settled. Older workers also marked a missing
         // mapped product before starting a replacement.
         ...(prior && (prior.state === 'VERIFIED' || prior.result === 'REMOTE_MISSING')
@@ -144,17 +160,35 @@ export async function deliverLive(db: PrismaClient, c: ServerConfig, t: Ticket) 
     await authorize(db, { organizationId: t.organizationId, userId: job.requestedBy });
     const { store, token } = await liveToken(db, c, t.organizationId, job.storeId);
     const info = await provider({ ...c, SHOPIFY_TRANSPORT: 'live' }).inspect(store.domain, token);
-    if (info.shopGid !== store.shopGid || (job.publicationId && !info.scopes.includes('write_publications')))
+    if (info.shopGid !== store.shopGid || (job.publicationId && !info.scopes.includes('write_publications')) ||
+      (job.inventoryRequest && (!info.scopes.includes('write_inventory') || !info.scopes.includes('read_locations'))))
       return await finish('BLOCKED', 'SCOPE_MISSING');
     const snapshot = draft(l.versions[0]?.snapshot);
     if (snapshot.id !== t.listingId) return await finish('BLOCKED', 'IDENTITY_MISMATCH');
     const map = z.record(z.string(), z.string()).parse(job.variantMap);
     const adapter = liveAdapter(c, store.domain, token);
+    const inventory = job.inventoryRequest ? inventoryRequest.parse(job.inventoryRequest) : null;
+    if (inventory && !(await adapter.locations()).some(l => l.id === inventory.locationId))
+      return await finish('BLOCKED', 'LOCATION_MISMATCH');
     const result = await adapter.apply(snapshot, job.productGid, job.publicationId, map, async () => {
       const started = await db.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING', createStarted: false },
         data: { createStarted: true } });
       if (!started.count) fail(409, 'CREATE_UNCONFIRMED', 'A previous create needs reconciliation.');
     });
+    if (inventory) {
+      // Save the product identity and the exact comparison values before inventory writes.
+      const saved = await db.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING' },
+        data: { productGid: result.productGid, variantMap: result.variantMap, createStarted: false } });
+      if (!saved.count) fail(409, 'DELIVERY_CHANGED', 'Delivery lease changed.');
+      let plan = job.inventoryPlan ? inventoryPlan.parse(job.inventoryPlan) : null;
+      if (!plan) {
+        plan = await adapter.planInventory(inventory, result.variantMap);
+        const stored = await db.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING' },
+          data: { inventoryPlan: plan } });
+        if (!stored.count) fail(409, 'DELIVERY_CHANGED', 'Delivery lease changed.');
+      }
+      await adapter.applyInventory(inventory, plan, result.variantMap);
+    }
     await db.$transaction(async tx => {
       const current = await tx.productListing.findFirst({ where: { organizationId: t.organizationId, id: t.listingId } });
       const changed = await tx.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING' },

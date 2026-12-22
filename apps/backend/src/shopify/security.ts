@@ -87,7 +87,7 @@ export function start(c: ServerConfig, domain: string, state: string) {
     fail(503, 'OAUTH_CONFIG', 'Shopify OAuth is not configured.');
   const params = new URLSearchParams({
     client_id: c.SHOPIFY_CLIENT_ID,
-    scope: 'write_products',
+    scope: 'write_products,write_inventory,read_locations',
     state,
     redirect_uri: c.SHOPIFY_CALLBACK_URL,
   });

@@ -12,7 +12,8 @@ The owned-app option requests and renews a client-credentials token. Shopify
 only supports this grant when the app and store belong to the same Shopify
 organization. Other merchants need an appropriately distributed and installed
 app and an authorized offline token. Grant `write_products` and, for channel
-publication, `write_publications`.
+publication, `write_publications`. Inventory delivery also requires
+`write_inventory` and `read_locations`. Reconnect after granting these scopes.
 
 The backend verifies the shop identity and product permission. Credentials are
 encrypted with the backend-only key and are never returned by the API. The
@@ -41,6 +42,15 @@ blocked for reconciliation. No delivery option is needed for recovery.
 Sending an unchanged revision checks Shopify again. The bulk dialog shows each
 store's delivery state and reports blocked or superseded deliveries.
 
+To set stock, enable **Set available quantities in Shopify** in the send dialog
+or each store's bulk review. Choose an active Shopify location and enter the
+quantity for each variant to change. Blank fields leave stock untouched; zero
+sets available stock to zero. This enables tracking for the selected variants
+and replaces their available quantity at that location. Other locations are
+unchanged. The worker records comparison quantities before writing and blocks
+the delivery if stock changes before the adjustment. Review stock before
+retrying a blocked inventory delivery.
+
 The worker processes durable requests through BullMQ. It checks membership,
 store authorization and the current revision before delivery. Product and
 variant identity metafields support recovery. Unrecognized variants are
@@ -60,7 +70,7 @@ Keep `SHOPIFY_TRANSPORT=mock` and `LIVE_SHOPIFY_WRITES=false` for the existing
 simulation path. Live publishing uses the separate owner-approved queue.
 
 This workflow manages title, description, named variant options, SKU
-and price. Existing Shopify option names and structure must match before an
-update can be sent. Media, inventory, collections and automatic propagation after edits
+and price, with optional location-specific inventory quantities. Existing Shopify option names and structure must match before an
+update can be sent. Media, collections and automatic propagation after edits
 remain outside this workflow. Channel publication requires a compatible Shopify
 app and store permissions. Live mutations require the owner's explicit request.

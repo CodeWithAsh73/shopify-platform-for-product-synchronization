@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
 import type { ServerConfig } from '@relay/config';
 import { fail, shopDomain } from './security.js';
+import { inventoryPlan, type InventoryPlan, type InventoryRequest } from './inventory.js';
 
 const gid = z.string().regex(/^gid:\/\/shopify\/[A-Za-z]+\/\d+$/);
 const remote = z.object({
@@ -67,6 +69,68 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
     if (!parsed.success || parsed.data.publications.pageInfo.hasNextPage)
       fail(422, 'PUBLICATIONS_UNAVAILABLE', 'Unable to list all Shopify publications.');
     return parsed.data.publications.nodes;
+  }
+  async function locations() {
+    const data = await call('query Locations { locations(first:100) { nodes { id name isActive } pageInfo { hasNextPage } } }', {});
+    const parsed = z.object({ locations: z.object({ nodes: z.array(z.object({ id: gid, name: z.string(), isActive: z.boolean() })),
+      pageInfo: z.object({ hasNextPage: z.boolean() }) }) }).safeParse(data);
+    if (!parsed.success || parsed.data.locations.pageInfo.hasNextPage)
+      fail(422, 'LOCATIONS_UNAVAILABLE', 'Unable to list all Shopify locations.');
+    return parsed.data.locations.nodes.filter(l => l.isActive).map(({ id, name }) => ({ id, name }));
+  }
+  async function planInventory(request: InventoryRequest, variants: Record<string, string>): Promise<InventoryPlan> {
+    if (!(await locations()).some(l => l.id === request.locationId))
+      fail(422, 'LOCATION_MISMATCH', 'Choose an active location belonging to this store.');
+    const ids = request.quantities.map(q => variants[q.variantId]);
+    if (ids.some(id => !id) || new Set(ids).size !== ids.length)
+      fail(409, 'VARIANT_MISSING', 'The inventory variant mapping needs review.');
+    const data = await call(`query Inventory($ids:[ID!]!,$location:ID!) { nodes(ids:$ids) {
+      ... on ProductVariant { id inventoryItem { id tracked inventoryLevel(locationId:$location) {
+        quantities(names:["available"]) { name quantity } } } } } }`, { ids, location: request.locationId });
+    const parsed = z.object({ nodes: z.array(z.object({ id: gid, inventoryItem: z.object({
+      id: gid, tracked: z.boolean(), inventoryLevel: z.object({ quantities: z.array(z.object({
+        name: z.string(), quantity: z.number().int(),
+      })) }).nullable(),
+    }) })) }).safeParse(data);
+    if (!parsed.success) fail(503, 'INVENTORY_UNAVAILABLE', 'Unable to verify Shopify inventory.');
+    return inventoryPlan.parse(request.quantities.map((q, i) => {
+      const node = parsed.data.nodes.find(n => n.id === ids[i]);
+      if (!node) fail(409, 'VARIANT_MISSING', 'The inventory variant mapping needs review.');
+      const level = node.inventoryItem.inventoryLevel;
+      const available = level?.quantities.find(v => v.name === 'available')?.quantity;
+      if (level && available === undefined) fail(503, 'INVENTORY_UNAVAILABLE', 'Unable to verify available inventory.');
+      return { variantId: q.variantId, itemId: node.inventoryItem.id, quantity: q.quantity,
+        expected: available ?? 0, activate: !level, track: !node.inventoryItem.tracked };
+    }));
+  }
+  async function applyInventory(request: InventoryRequest, plan: InventoryPlan, variants: Record<string, string>) {
+    // Recheck item identities before replaying a persisted plan.
+    const ids = plan.map(p => variants[p.variantId]);
+    if (ids.some(id => !id)) fail(409, 'VARIANT_MISSING', 'The inventory variant mapping needs review.');
+    const data = await call(`query Items($ids:[ID!]!) { nodes(ids:$ids) { ... on ProductVariant { id inventoryItem { id } } } }`, { ids });
+    const parsed = z.object({ nodes: z.array(z.object({ id: gid, inventoryItem: z.object({ id: gid }) })) }).safeParse(data);
+    if (!parsed.success || plan.some((p, i) => !parsed.data.nodes.some(n => n.id === ids[i] && n.inventoryItem.id === p.itemId)))
+      fail(409, 'VARIANT_MISSING', 'The inventory item mapping changed. Review the delivery.');
+    const key = (part: string) => createHash('sha256').update(request.operationId + ':' + part).digest('hex');
+    for (let i = 0; i < plan.length; i += 5) {
+      await Promise.all(plan.slice(i, i + 5).map(async p => {
+        if (p.track) await mutation(`mutation Track($id:ID!,$input:InventoryItemInput!) {
+          inventoryItemUpdate(id:$id,input:$input) { userErrors { field message } } }`,
+          { id: p.itemId, input: { tracked: true } }, 'inventoryItemUpdate');
+        if (p.activate) await mutation(`mutation Activate($id:ID!,$location:ID!,$key:String!) {
+          inventoryActivate(inventoryItemId:$id,locationId:$location,available:0) @idempotent(key:$key) {
+            userErrors { field message } } }`, { id: p.itemId, location: request.locationId, key: key('activate:' + p.itemId) }, 'inventoryActivate');
+      }));
+    }
+    const result = await call(`mutation Set($input:InventorySetQuantitiesInput!,$key:String!) {
+      inventorySetQuantities(input:$input) @idempotent(key:$key) { userErrors { code field message } } }`,
+      { key: key('set'), input: { name: 'available', reason: 'correction', quantities: plan.map(p => ({
+        inventoryItemId: p.itemId, locationId: request.locationId, quantity: p.quantity, changeFromQuantity: p.expected,
+      })) } });
+    const check = z.object({ inventorySetQuantities: z.object({ userErrors: z.array(z.object({ code: z.string().nullable().optional() })) }) }).safeParse(result);
+    if (!check.success) fail(503, 'INVENTORY_UNAVAILABLE', 'Shopify did not confirm inventory.');
+    if (check.data.inventorySetQuantities.userErrors.length)
+      fail(409, 'INVENTORY_CONFLICT', 'Inventory changed or Shopify rejected the quantities. Review stock before sending again.');
   }
   async function apply(d: LiveDraft, productGid: string | null, publicationId: string | null,
     known: Record<string,string>, beginCreate: () => Promise<void>) {
@@ -198,5 +262,5 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
     }
     return { productGid: verified.id, variantMap: map, publicationId };
   }
-  return { publications, apply };
+  return { publications, locations, planInventory, applyInventory, apply };
 }

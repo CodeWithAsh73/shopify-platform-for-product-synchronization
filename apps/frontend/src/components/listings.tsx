@@ -340,7 +340,7 @@ function ProductListings({
           })
       )}
       {publish && <ShopifyPublishDialog org={org.id} listingId={publish.id} storeId={publish.storeId}
-        revision={publish.desiredRevision} title={publish.title} domain={publish.domain}
+        revision={publish.desiredRevision} title={publish.title} domain={publish.domain} variants={publish.variants}
         close={() => setPublish(null)} />}
       {bulk && <BulkShopifyDialog org={org.id} productId={product.id} revision={product.revision} title={product.title}
         stores={stores.data.stores} close={() => { setBulk(false); void query.refetch(); }} />}

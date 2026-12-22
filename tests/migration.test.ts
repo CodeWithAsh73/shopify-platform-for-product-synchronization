@@ -45,6 +45,7 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219110000_product_options/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261221100000_store_content_region/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261222072523_variant_positions/migration.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261222102320_shopify_inventory_delivery/migration.sql', import.meta.url), 'utf8'));
     const publishing = await db.query(`SELECT relname FROM pg_class WHERE relname='shopify_deliveries'
       AND relrowsecurity AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
       AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
