@@ -77,6 +77,7 @@ model Product {
 }
 
 model ProductVariant {
+  position       Int
   optionValues   String[] @default([]) @map("option_values")
   id             String  @id @default(uuid()) @db.Uuid
   organizationId String  @map("organization_id") @db.Uuid
@@ -89,6 +90,7 @@ model ProductVariant {
   @@unique([organizationId, productId, id], map: "variant_tenant_product_id")
   regionalPrices ListingPrice[]
   @@index([organizationId, productId])
+  @@index([organizationId, productId, position, id], map: "variant_display_order")
   @@map("product_variants")
 }
 

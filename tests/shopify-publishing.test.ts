@@ -11,6 +11,39 @@ const draft = { id: randomUUID(), title: 'Test shirt', description: 'Cotton',
 function reply(data: unknown) {
   return new Response(JSON.stringify({ data }), { status: 200 });
 }
+it('reorders Shopify option values and variants to match the catalog', async () => {
+  const variants = ['S', 'M', 'L'].map(label => ({ id: randomUUID(), label, sku: label, price: '10.000000' }));
+  const ordered = { id: randomUUID(), title: 'Sizes', description: '', optionNames: ['Size'], variants };
+  let order = [2, 1, 0];
+  let values = ['L', 'M', 'S'];
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+    const { query, variables } = JSON.parse(String(init.body));
+    calls.push(query);
+    if (query.includes('productOptionsReorder(')) {
+      values = variables.options[0].values.map((v: { name: string }) => v.name);
+      return reply({ productOptionsReorder: { userErrors: [] } });
+    }
+    if (query.includes('productVariantsBulkReorder(')) {
+      order = variables.positions.map((p: { id: string }) => Number(p.id.split('/').at(-1)) - 1);
+      return reply({ productVariantsBulkReorder: { userErrors: [] } });
+    }
+    if (query.includes('productUpdate(')) return reply({ productUpdate: { userErrors: [] } });
+    if (query.includes('productVariantsBulkUpdate(')) return reply({ productVariantsBulkUpdate: { userErrors: [] } });
+    const product = { id: 'gid://shopify/Product/1', status: 'DRAFT', title: ordered.title,
+      metafield: { value: ordered.id }, options: [{ id: 'gid://shopify/ProductOption/1', name: 'Size',
+        optionValues: values.map(name => ({ name })) }], variants: { pageInfo: { hasNextPage: false },
+        nodes: order.map((n, i) => ({ id: 'gid://shopify/ProductVariant/' + (n + 1), position: i + 1,
+          sku: variants[n]!.sku, price: variants[n]!.price, metafield: { value: variants[n]!.id },
+          selectedOptions: [{ name: 'Size', value: variants[n]!.label }] })) } };
+    return reply({ product });
+  }));
+  await liveAdapter(config, 'example.myshopify.com', 'test-token')
+    .apply(ordered, 'gid://shopify/Product/1', null, {}, async () => {});
+  expect(values).toEqual(['S', 'M', 'L']);
+  expect(order).toEqual([0, 1, 2]);
+  expect(calls.some(q => q.includes('productOptionsReorder('))).toBe(true);
+});
 it('creates a draft once, verifies variant identities and never publishes without approval', async () => {
   let created = false;
   const queries: string[] = [];

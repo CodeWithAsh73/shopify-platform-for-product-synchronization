@@ -79,7 +79,7 @@ function stale(): never {
 export function preview(product: Product, l: Listing) {
   const policy = policySnapshot(l.pricingPolicy);
   const overrides = new Map(l.prices.map((p) => [p.variantId, p]));
-  const variants = product.variants.map((v) => {
+  const variants = product.variants.slice().sort((a, b) => a.position - b.position).map((v) => {
     const p = overrides.get(v.id);
     const override = p?.price?.toFixed(6) ?? null;
     const matchingPolicy = policy && policy.baseCurrency === product.baseCurrency && policy.currency === l.store.currency;
@@ -197,7 +197,7 @@ export async function lock(tx: Tx, org: string, id: string, rev: number) {
   if (rows[0].revision !== rev) stale();
   return tx.product.findFirstOrThrow({
     where: { organizationId: org, id },
-    include: { variants: { orderBy: { id: 'asc' } } },
+    include: { variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
   });
 }
 export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive = false): Router {
@@ -208,7 +208,7 @@ export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive
     const product = await db.product.findFirst({
       where: { organizationId, id: productId, archivedAt: null },
       include: {
-        variants: { orderBy: { id: 'asc' } },
+        variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }] },
         listings: { where: { organizationId, ...(includeLive ? {} : { store: { simulation } }) }, include: details },
       },
     });

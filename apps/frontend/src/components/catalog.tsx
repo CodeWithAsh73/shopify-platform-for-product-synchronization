@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Package, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Package, Plus, X } from 'lucide-react';
 import { api, type Organization } from '../lib/auth';
 import { combinationKey, parseOptions, type OptionInput } from '../lib/variant-options';
 
@@ -13,7 +13,7 @@ export type Product = {
 export function displayPrice(price: string | undefined) {
   return price?.includes('.') ? price.replace(/0+$/, '').replace(/\.$/, '') : price||'0';
 }
-type Row = {id?:string;label:string;sku:string;price:string;optionValues:string[]};
+type Row = {id?:string;label:string;sku:string;price:string;optionValues:string[];position?:number};
 type Save = {product?:Product; title:string;description:string;optionNames:string[];variants:Row[];key:string};
 export function Catalog({ organization, userId, onSetup,onListings }: { organization: Organization | undefined; userId: string | undefined; onSetup: () => void;onListings:(product:Product)=>void }) {
   const client = useQueryClient();
@@ -96,6 +96,14 @@ function ProductForm({ product, currency, pending, error, onSubmit }: {
   function edit(i:number,field:'sku'|'price',value:string){
     setVariants(rows=>rows.map((v,n)=>n===i?{...v,[field]:value}:v));
   }
+  function move(i: number, offset: number) {
+    setVariants(rows => {
+      const next = [...rows], target = i + offset;
+      if (target < 0 || target >= next.length) return rows;
+      [next[i], next[target]] = [next[target]!, next[i]!];
+      return next as Row[];
+    });
+  }
   function generate() {
     try {
       const { combinations, values: optionChoices } = parseOptions(options);
@@ -131,7 +139,8 @@ function ProductForm({ product, currency, pending, error, onSubmit }: {
       setOptionError('Generate the variants after changing options.');
       return;
     }
-    onSubmit({ ...(product ? { product } : {}), title, description, optionNames: parseOptions(options).names, variants, key });
+    onSubmit({ ...(product ? { product } : {}), title, description, optionNames: parseOptions(options).names,
+      variants: variants.map((v, i) => ({ ...v, ...(product ? { position: i + 1 } : {}) })), key });
   }
   return <><div className="section-kicker">MASTER PRODUCT</div><h2 id="product-title">{product ? 'Edit product' : 'Create product'}</h2>
     <form onSubmit={submit}><label>Title<input autoFocus required maxLength={200} value={title} onChange={e => setTitle(e.target.value)}/></label>
@@ -158,8 +167,13 @@ function ProductForm({ product, currency, pending, error, onSubmit }: {
       {product && <p>Adding an option keeps existing variants on its first value. Previously delivered products may need Shopify option review.</p>}
       {optionError && <p className="error" role="alert">{optionError}</p>}
       <div className="variant-heading"><strong>Variants · {variants.length}</strong></div>
+      <small>Variants are saved and sent to Shopify in this order. Use the arrows to move a variant.</small>
       {variants.map((v,i)=><fieldset className="variant-row" key={v.id??i} aria-label={'Variant '+(i+1)}>
         <strong>{v.label}</strong>
+        <div className="draft-actions">
+          <button type="button" aria-label={'Move '+v.label+' up'} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={15}/></button>
+          <button type="button" aria-label={'Move '+v.label+' down'} disabled={i === variants.length - 1} onClick={() => move(i, 1)}><ArrowDown size={15}/></button>
+        </div>
         <label>SKU<input maxLength={100} value={v.sku} onChange={e=>edit(i,'sku',e.target.value)}/></label>
         <label>Base price ({currency})<input required inputMode="decimal" pattern="[0-9]{1,14}([.][0-9]{1,6})?" value={v.price} onChange={e=>edit(i,'price',e.target.value)}/></label>
       </fieldset>)}

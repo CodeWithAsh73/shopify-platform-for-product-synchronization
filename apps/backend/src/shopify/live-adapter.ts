@@ -8,7 +8,7 @@ const remote = z.object({
   metafield: z.object({ value: z.string() }).nullable(),
   options: z.array(z.object({ id: gid, name: z.string(), optionValues: z.array(z.object({ name: z.string() })) })),
   variants: z.object({
-    nodes: z.array(z.object({ id: gid, sku: z.string().nullable(), price: z.string(),
+    nodes: z.array(z.object({ id: gid, sku: z.string().nullable(), price: z.string(), position: z.number().optional(),
       selectedOptions: z.array(z.object({ name: z.string(), value: z.string() })),
       metafield: z.object({ value: z.string() }).nullable() })),
     pageInfo: z.object({ hasNextPage: z.boolean() }),
@@ -18,7 +18,7 @@ type Remote = z.infer<typeof remote>;
 export type LiveVariant = { id: string; label: string; sku: string; price: string; optionValues?: string[] | undefined };
 export type LiveDraft = { id: string; title: string; description: string; optionNames?: string[] | undefined; variants: LiveVariant[] };
 const fields = `id status title options { id name optionValues { name } } metafield(namespace:"catalog_relay",key:"listing_id") { value }
-  variants(first:100) { nodes { id sku price selectedOptions { name value } metafield(namespace:"catalog_relay",key:"variant_id") { value } }
+  variants(first:100) { nodes { id sku price position selectedOptions { name value } metafield(namespace:"catalog_relay",key:"variant_id") { value } }
     pageInfo { hasNextPage } }`;
 const marker = (id: string) => 'catalog-relay-' + id;
 const meta = (key: string, value: string) => ({ namespace: 'catalog_relay', key, type: 'single_line_text_field', value });
@@ -134,9 +134,39 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
         productVariantsBulkCreate(productId:$id,variants:$variants) { userErrors { field message } } }`,
         { id: p.id, variants: additions }, 'productVariantsBulkCreate');
     }
-    const beforePublish = await lookup(d.id, p.id);
+    let beforePublish = await lookup(d.id, p.id);
     if (!beforePublish || beforePublish.title !== d.title)
       fail(503, 'VERIFY_PENDING', 'Shopify changes need verification.');
+    const desiredIds = d.variants.map(v => beforePublish!.variants.nodes.find(n => n.metafield?.value === v.id)?.id);
+    if (desiredIds.some(id => !id)) fail(503, 'VERIFY_PENDING', 'Shopify variants need verification.');
+    const currentIds = beforePublish.variants.nodes.slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(n => n.id);
+    const optionsChanged = beforePublish.options.some((o, i) =>
+      optionValues[i]!.some((value, n) => o.optionValues[n]?.name !== value));
+    const variantsChanged = desiredIds.some((id, i) => currentIds[i] !== id);
+    if ((optionsChanged || variantsChanged) && currentIds.length !== desiredIds.length)
+      fail(409, 'UNMANAGED_VARIANTS', 'Review Shopify variant order because this product has unmanaged variants.');
+    if (optionsChanged) {
+      const options = beforePublish.options.map((o, i) => ({
+        id: o.id,
+        values: [...optionValues[i]!, ...o.optionValues.map(v => v.name).filter(v => !optionValues[i]!.includes(v))]
+          .map(name => ({ name })),
+      }));
+      await mutation(`mutation ReorderOptions($id:ID!,$options:[OptionReorderInput!]!) {
+        productOptionsReorder(productId:$id,options:$options) { userErrors { field message } } }`,
+        { id: p.id, options }, 'productOptionsReorder');
+      beforePublish = await lookup(d.id, p.id);
+      if (!beforePublish) fail(503, 'VERIFY_PENDING', 'Shopify options need verification.');
+    }
+    const orderedIds = beforePublish.variants.nodes.slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(n => n.id);
+    if (desiredIds.some((id, i) => orderedIds[i] !== id)) {
+      await mutation(`mutation ReorderVariants($id:ID!,$positions:[ProductVariantPositionInput!]!) {
+        productVariantsBulkReorder(productId:$id,positions:$positions) { userErrors { field message } } }`,
+        { id: p.id, positions: desiredIds.map((id, i) => ({ id, position: i + 1 })) }, 'productVariantsBulkReorder');
+      beforePublish = await lookup(d.id, p.id);
+      if (!beforePublish || desiredIds.some((id, i) => beforePublish!.variants.nodes
+        .slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[i]?.id !== id))
+        fail(503, 'VERIFY_PENDING', 'Shopify variant order needs verification.');
+    }
     for (const v of d.variants) {
       const matches = beforePublish.variants.nodes.filter(n => n.metafield?.value === v.id);
       if (matches.length !== 1 || matches[0]?.sku !== v.sku || Number(matches[0]?.price) !== Number(v.price) ||

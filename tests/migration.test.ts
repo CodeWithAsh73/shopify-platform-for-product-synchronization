@@ -44,6 +44,7 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219100000_shopify_owner_publishing/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261219110000_product_options/migration.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261221100000_store_content_region/migration.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../packages/database/prisma/migrations/20261222072523_variant_positions/migration.sql', import.meta.url), 'utf8'));
     const publishing = await db.query(`SELECT relname FROM pg_class WHERE relname='shopify_deliveries'
       AND relrowsecurity AND NOT has_table_privilege('anon',oid,'SELECT,INSERT,UPDATE,DELETE')
       AND NOT has_table_privilege('authenticated',oid,'SELECT,INSERT,UPDATE,DELETE')
@@ -89,8 +90,8 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
     await expect(db.exec("UPDATE product_listings SET publication_state='ACTIVE'")).rejects.toThrow();
     expect((await db.query('SELECT publication_state,desired_revision,applied_revision FROM product_listings')).rows)
       .toEqual([{publication_state:'DRAFT',desired_revision:1,applied_revision:0}]);
-    await db.exec(`INSERT INTO product_variants(id,organization_id,product_id,label,sku,price)
-      VALUES ('${other}','${org}','${product}','Default','SKU',10);
+    await db.exec(`INSERT INTO product_variants(id,organization_id,product_id,label,sku,price,position)
+      VALUES ('${other}','${org}','${product}','Default','SKU',10,1);
       INSERT INTO listing_prices(organization_id,product_id,listing_id,variant_id,currency,price)
       VALUES ('${org}','${product}','${listing}','${other}','USD',11.333333)`);
     expect((await db.query("UPDATE product_variants SET price=500 RETURNING id")).rows).toHaveLength(0);
@@ -107,7 +108,7 @@ it('applies the foundation migration in PostgreSQL with RLS and membership const
       };
       const adapter = {
         productVariant: { findMany: async () => [
-          { id: other, label: 'Default', sku: 'SKU', price: new Prisma.Decimal(10) },
+          { id: other, label: 'Default', sku: 'SKU', price: new Prisma.Decimal(10), position: 1 },
         ] },
         $queryRaw: query,
         $executeRaw: async (strings: TemplateStringsArray, ...values: string[]) =>

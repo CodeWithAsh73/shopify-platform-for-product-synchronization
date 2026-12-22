@@ -50,3 +50,10 @@ Set the public URL and publishable key in the frontend environment. Never commit
 
 Run `pnpm db:validate`, `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`. Check /health/live for HTTP 200 and JSON status ok with redirects disabled. From the dashboard origin, OPTIONS /api/v1/organizations should return 204 with the correct allowed origin and an anonymous GET should return 401. Check /health/ready separately. HTTP 503 means a dependency is missing or unavailable. For the verified sign-in, tenant and product checks, see the [verification log](09-implementation-progress.md). Repeat these checks on authorized Dev after authentication or database changes. Keep live Shopify writes disabled.
 
+## Variant position migration
+
+On 2026-12-22, the approved `20261222072523_variant_positions` migration was
+applied to Catalog Relay Dev in Mumbai and recorded in Prisma history. The
+position and RLS checks passed and Prisma reported the schema up to date.
+The migration initializes legacy ordering where possible. Merchants can adjust
+positions in the catalog editor before their next Shopify delivery.

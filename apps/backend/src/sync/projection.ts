@@ -32,6 +32,7 @@ export type Document = {
   description: string;
   currency: string;
   optionNames?: string[];
+  variantOrder?: string[];
   variants: Record<
     string,
     { externalId: string; label: string; sku: string; price: string; optionValues?: string[] }
@@ -112,12 +113,15 @@ export function project(d: Destination, remote: Remote | null): Projection {
   if (s.currency !== d.currency) return { result: "PRICING" };
   const old = remote?.document;
   const variants = { ...old?.variants };
+  const variantOrder = [...s.variants.map(v => v.id),
+    ...(old?.variantOrder ?? Object.keys(variants)).filter(id => !s.variants.some(v => v.id === id))];
   let matched =
     remote?.revision === d.revision &&
     old?.title === s.title &&
     old.description === s.description &&
     old.currency === s.currency &&
     JSON.stringify(old.optionNames) === JSON.stringify(s.optionNames) &&
+    JSON.stringify(old.variantOrder) === JSON.stringify(variantOrder) &&
     old.status === "DRAFT";
   for (const v of s.variants) {
     if (v.price === null) return { result: "PRICING" };
@@ -152,6 +156,7 @@ export function project(d: Destination, remote: Remote | null): Projection {
         description: s.description,
         currency: s.currency,
         ...(s.optionNames ? { optionNames: s.optionNames } : {}),
+        variantOrder,
         status: "DRAFT",
         variants,
       },

@@ -21,3 +21,15 @@ manual review before sending. Sending remains an explicit owner or admin action.
 The reviewed migration is `20261219110000_product_options`. It adds empty arrays
 for existing records, preserving their original labels and identities. Browser
 database roles remain restricted. Tests use simulated Shopify responses.
+# Variant ordering
+
+The catalog saves each variant's position. Use the up and down arrows in the
+product editor to change the order. Enter option values in the desired order
+when generating combinations, for example `S, M, L` or `32, 33, 34`.
+Regional previews and Shopify delivery use the saved positions.
+
+The variant positions migration initializes older products using common size
+order and numeric order where possible, with a stable label fallback. Review
+older products whose original ordering was never recorded. Shopify option
+values and variant positions are updated during an explicit delivery. Products
+with unmanaged Shopify variants require review if reordering would affect them.

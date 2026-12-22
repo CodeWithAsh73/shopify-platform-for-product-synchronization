@@ -35,7 +35,7 @@ const editProduct = z.object({
   description: z.string().max(10000),
   expectedRevision: z.number().int().positive(),
   optionNames: optionNames.optional(),
-  variants: z.array(variant.extend({id:uuid.optional()})).min(1).max(100).optional(),
+  variants: z.array(variant.extend({id:uuid.optional(), position: z.number().int().min(1).max(100).optional()})).min(1).max(100).optional(),
 }).strict();
 const archiveProduct = z.object({ expectedRevision: z.number().int().positive() }).strict();
 type ProductWithVariants = Prisma.ProductGetPayload<{ include: { variants: true } }>;
@@ -45,7 +45,7 @@ function snapshot(product: ProductWithVariants) {
     baseCurrency: product.baseCurrency, revision: product.revision,
     optionNames: product.optionNames?.length ? product.optionNames : ['Option'],
     archivedAt: product.archivedAt?.toISOString() ?? null,
-    variants: product.variants.map(v => ({ id: v.id, label: v.label, sku: v.sku, price: v.price.toFixed(6),
+    variants: product.variants.slice().sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)).map(v => ({ id: v.id, label: v.label, sku: v.sku, price: v.price.toFixed(6),
       optionValues: effectiveOptions(product.optionNames, v.optionValues, v.label) })),
   };
 }
@@ -77,7 +77,7 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
     if (cursor !== undefined && !uuid.safeParse(cursor).success) throw new CatalogError(422, 'INVALID_CURSOR', 'Invalid cursor.');
     const products = await db.product.findMany({
       where: { organizationId: organizationId(req), archivedAt: null, ...(typeof cursor === 'string' ? { id: { gt: cursor } } : {}) },
-      orderBy: { id: 'asc' }, take: 51, include: { variants: {orderBy:{id:'asc'}} },
+      orderBy: { id: 'asc' }, take: 51, include: { variants: {orderBy:[{position:'asc'}, {id:'asc'}]} },
     });
     const page = products.slice(0, 50);
     res.json({ products: page.map(snapshot), nextCursor: products.length > 50 ? page.at(-1)!.id : null });
@@ -103,7 +103,7 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
           organizationId: orgId, title: input.data.title, description: input.data.description,
           baseCurrency: org.baseCurrency, createKey: key!, requestHash,
           optionNames: input.data.optionNames ?? [],
-          variants: { create: input.data.variants.map(v => ({ ...v, optionValues: v.optionValues ?? [] })) },
+          variants: { create: input.data.variants.map((v, i) => ({ ...v, position: i + 1, optionValues: v.optionValues ?? [] })) },
         }, include: { variants: true } });
         await recordChange(tx, created, req.identity!.userId, 'product.created');
         return created;
@@ -135,7 +135,7 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
       }
       if (variants || names) await changeVariants(tx, orgId, productId, variants ?? [],
         names ?? current.optionNames);
-      const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: {orderBy:{id:'asc'}} } });
+      const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: {orderBy:[{position:'asc'}, {id:'asc'}]} } });
       await recordChange(tx, product, actorId, type);
       await propagate(tx,product,actorId);
       return snapshot(product);

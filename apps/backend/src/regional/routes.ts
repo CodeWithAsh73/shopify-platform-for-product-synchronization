@@ -170,7 +170,7 @@ export function regionalRoutes(
       },
       include: {
         ...details,
-        product: { include: { variants: { orderBy: { id: "asc" } } } },
+        product: { include: { variants: { orderBy: [{ position: "asc" }, { id: "asc" }] } } },
       },
       orderBy: { id: "asc" },
       take: 101,

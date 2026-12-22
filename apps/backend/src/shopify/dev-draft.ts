@@ -126,7 +126,7 @@ export function createDevDraft(db: PrismaClient, config: ServerConfig): RequestH
           const product = await tx.product.create({ data: {
             organizationId: org, title, description: 'Development store integration test. Keep as draft.',
             baseCurrency: shop.currency, createKey: randomUUID(), requestHash: key,
-            variants: { create: variants },
+            variants: { create: variants.map((v, i) => ({ ...v, position: i + 1 })) },
           }, include: { variants: true } });
           await recordChange(tx, product, systemActor, 'product.created');
           await tx.productListing.create({ data: { id, organizationId: org, productId: product.id, storeId: store.id } });
