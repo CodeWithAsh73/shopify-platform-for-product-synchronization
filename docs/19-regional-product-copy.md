@@ -10,6 +10,10 @@ English rules cover the US, India, UK, Canada, Australia, New Zealand, Singapore
 UAE, South Africa and Ireland. The built-in vocabulary is editorial and has no
 measured search volumes. New assignments and catalog edits create review drafts
 for configured English markets. Use **Generate for existing listings** to backfill.
+The current rules also rewrite supported apparel terms and descriptive openings
+using only supplied product details. To refresh older pending suggestions, select
+the store and use **Generate existing product copy**. Earlier suggestions can
+be rejected. Unrecognized wording may remain unchanged and is flagged for review.
 
 Germany, France, Spain, Italy, Japan, Brazil, Mexico and the Netherlands use
 their local languages. Generate copy for a store or individual listing with the

@@ -10,6 +10,7 @@ export const marketRegion = z.enum(['US', 'IN', 'GB', 'CA', 'AU', 'NZ', 'SG', 'A
 export type MarketRegion = z.infer<typeof marketRegion>;
 export const marketLocale = (region: MarketRegion) => marketLocales[region];
 export const supportsMarketRules = (region: MarketRegion) => marketLocale(region).startsWith('en-');
+export const marketCopyVersion = 'market-copy-v2';
 
 // Editorial terminology for English-language catalogs. These are not search-volume rankings.
 const american = [['mobile phone', 'cell phone'], ['mobile phones', 'cell phones'], ['trousers', 'pants'],
@@ -17,8 +18,16 @@ const american = [['mobile phone', 'cell phone'], ['mobile phones', 'cell phones
   british = [['cell phone', 'mobile phone'], ['cell phones', 'mobile phones'], ['pants', 'trousers'],
     ['color', 'colour'], ['colors', 'colours'], ['gray', 'grey'], ['liters', 'litres'], ['liter', 'litre']];
 const canadian = [...american.slice(0, 3), ...british.slice(3)];
+// Editorial equivalents preserve the garment and its construction.
+const apparel = {
+  US: [['hooded pullover sweatshirt', 'pullover hoodie'], ['hooded sweatshirt', 'hoodie']],
+  IN: [['pullover hoodie', 'hooded pullover sweatshirt'], ['hoodie', 'hooded sweatshirt'],
+    ['canvas sneakers', 'canvas casual shoes']],
+};
 function matchCase(original: string, replacement: string) {
   if (original === original.toUpperCase()) return replacement.toUpperCase();
+  if (original.split(' ').every(word => word[0] === word[0]?.toUpperCase()))
+    return replacement.replace(/\b\w/g, letter => letter.toUpperCase());
   if (original[0] === original[0]?.toUpperCase()) return replacement[0]!.toUpperCase() + replacement.slice(1);
   return replacement;
 }
@@ -27,7 +36,9 @@ export function generateMarketCopy(source: { title: string; description: string 
   const used = new Set<string>();
   function localize(value: string) {
     let result = value;
-    for (const [from, to] of (region === 'US' ? american : region === 'CA' ? canadian : british)) {
+    const terms = [...(region === 'US' ? apparel.US : region === 'IN' ? apparel.IN : []),
+      ...(region === 'US' ? american : region === 'CA' ? canadian : british)];
+    for (const [from, to] of terms) {
       if (!from || !to) continue;
       const pattern = new RegExp('\\b' + from + '\\b', 'gi');
       result = result.replace(pattern, original => { used.add(to); return matchCase(original, to); });
@@ -35,6 +46,11 @@ export function generateMarketCopy(source: { title: string; description: string 
     return result;
   }
   const title = localize(source.title).slice(0, 200);
-  const description = (source.description.trim() ? localize(source.description) : title).slice(0, 10000);
+  let description = source.description.trim() ? localize(source.description.trim()) : title;
+  // Rewrite a clear descriptive opening while keeping the supplied details intact.
+  description = description.replace(/^(Soft|Lightweight|Classic|Comfortable|Breathable|Warm)\b([^.!?]*?) with ([^.!?]+)([.!?]|$)/,
+    (_match, adjective: string, subject: string, details: string, end: string) =>
+      'This ' + adjective.toLowerCase() + subject + ' features ' + details + end);
+  description = description.slice(0, 10000);
   return { title, description, keywords: [...used] };
 }

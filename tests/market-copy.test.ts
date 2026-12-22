@@ -4,6 +4,19 @@ import { createMarketCandidates } from '../apps/backend/src/regional/market-cand
 import type { Prisma } from '../packages/database/src/index.js';
 
 describe('regional product copy', () => {
+  it('rewrites the hoodie example for India and preserves its supplied features', () => {
+    const source = { title: 'Unisex Cotton Pullover Hoodie',
+      description: 'Soft cotton pullover hoodie with a front kangaroo pocket, adjustable drawstring hood and ribbed cuffs.' };
+    expect(generateMarketCopy(source, 'IN')).toEqual({
+      title: 'Unisex Cotton Hooded Pullover Sweatshirt',
+      description: 'This soft cotton hooded pullover sweatshirt features a front kangaroo pocket, adjustable drawstring hood and ribbed cuffs.',
+      keywords: ['hooded pullover sweatshirt'],
+    });
+    expect(generateMarketCopy(source, 'US').description)
+      .toBe('This soft cotton pullover hoodie features a front kangaroo pocket, adjustable drawstring hood and ribbed cuffs.');
+    expect(generateMarketCopy({ title: 'White Canvas Sneakers', description: '' }, 'IN').title)
+      .toBe('White Canvas Casual Shoes');
+  });
   it('uses regional terminology while retaining product facts', () => {
     const source = { title: 'Blue mobile phone', description: 'A 256 GB mobile phone in grey.' };
     expect(generateMarketCopy(source, 'US')).toEqual({ title: 'Blue cell phone',

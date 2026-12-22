@@ -7,7 +7,7 @@ import { CatalogError } from "../catalog-error.js";
 import { lock, record, preview } from "../listings.js";
 import { calculatePrice, policySchema, policySnapshot } from "./money.js";
 import { translateWithAI, generateMarketWithAI, aiConfigured } from "./translation.js";
-import { marketRegion, marketLocale, supportsMarketRules } from './market-copy.js';
+import { marketRegion, marketLocale, marketCopyVersion, supportsMarketRules } from './market-copy.js';
 import { createMarketCandidates } from './market-candidates.js';
 import { referenceRate } from './exchange-rate.js';
 
@@ -73,6 +73,8 @@ type Candidate = {
   candidate: unknown;
   state: string;
   locale: string;
+  templateVersion: string;
+  provider: string;
   source: unknown;
   listingId: string;
 };
@@ -177,7 +179,7 @@ export function regionalRoutes(
     });
     const candidates = await db.$queryRaw<
       Candidate[]
-    >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale,s.domain AS "storeDomain" FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) AND (${candidateAfter}::uuid IS NULL OR c.id>${candidateAfter}::uuid) AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.organization_id=c.organization_id AND a.action='localization.delete.' || c.id::text) ORDER BY c.id ASC LIMIT 101`;
+    >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale,c.provider,c.template_version AS "templateVersion",s.domain AS "storeDomain" FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) AND (${candidateAfter}::uuid IS NULL OR c.id>${candidateAfter}::uuid) AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.organization_id=c.organization_id AND a.action='localization.delete.' || c.id::text) ORDER BY c.id ASC LIMIT 101`;
     res.json({
       stores,
       listings: listings.slice(0, 100).map((l) => preview(l.product, l)),
@@ -584,12 +586,15 @@ export function regionalRoutes(
             state: string;
             provider: string;
             locale: string;
+            templateVersion: string;
           }[]
-        >`SELECT product_id AS "productId",listing_id AS "listingId",product_revision AS "productRevision",listing_revision AS "listingRevision",candidate,state,provider,locale FROM localization_candidates WHERE organization_id=${org}::uuid AND id=${id}::uuid FOR UPDATE`;
+        >`SELECT product_id AS "productId",listing_id AS "listingId",product_revision AS "productRevision",listing_revision AS "listingRevision",candidate,state,provider,locale,template_version AS "templateVersion" FROM localization_candidates WHERE organization_id=${org}::uuid AND id=${id}::uuid FOR UPDATE`;
         if (!c) return fail(404, "NOT_FOUND", "Candidate not found.");
         if (c.state !== "PENDING")
           return fail(409, "STALE", "Candidate already reviewed.");
         if (decision === "approve") {
+          if (c.provider === 'regional-rules' && c.templateVersion !== marketCopyVersion)
+            return fail(409, 'STALE', 'Generate a new suggestion using the current regional rules.');
           const product = await lock(tx, org, c.productId, c.productRevision);
           const where = {
             organizationId: org,

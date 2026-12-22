@@ -50,6 +50,8 @@ type Candidate = {
   candidate: { title: string; description: string };
   state: string;
   locale: string;
+  templateVersion?: string;
+  provider?: string;
   storeDomain?: string;
 };
 type Data = {
@@ -580,11 +582,16 @@ export function Regional({
                 <tbody>{q.data.candidates.map(c => <tr key={c.id}>
                   <td><strong>{c.storeDomain ?? "Store"}</strong><small>{c.locale}</small></td>
                   <td><strong>{c.source.title}</strong><p>{c.source.description}</p></td>
-                  <td><strong>{c.candidate.title}</strong><p>{c.candidate.description}</p></td>
+                  <td><strong>{c.candidate.title}</strong><p>{c.candidate.description}</p>
+                    {c.state === "PENDING" && c.source.title === c.candidate.title && c.source.description === c.candidate.description &&
+                      <small>Same as original. Generate a new suggestion or review the wording.</small>}
+                    {c.state === "PENDING" && c.provider === 'regional-rules' && c.templateVersion === 'market-copy-v1' &&
+                      <small>Earlier regional rules. Generate existing product copy to get the latest suggestion.</small>}
+                  </td>
                   <td><span className="review-status" data-state={c.state}>{c.state.toLowerCase()}</span></td>
                   <td><div className="review-actions">
                     {["OWNER", "ADMIN"].includes(org.role) && c.state === "PENDING" && <>
-                      <button className="primary" disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/approve", {})}>
+                      <button className="primary" disabled={mutation.isPending || (c.provider === 'regional-rules' && c.templateVersion !== 'market-copy-v2')} onClick={() => send("/candidates/" + c.id + "/approve", {})}>
                         {mutation.isPending && mutation.variables?.path === "/candidates/" + c.id + "/approve" &&
                           <LoaderCircle className="review-spinner" size={15} />} Approve</button>
                       <button disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/reject", {})}>
