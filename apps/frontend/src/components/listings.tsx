@@ -14,6 +14,7 @@ type RegionalVariant = {
   label: string;
   sku: string;
   basePrice: string;
+  inheritedPrice: string | null;
   override: string | null;
   overrideCurrency: string | null;
   price: string | null;
@@ -458,7 +459,7 @@ function Editor({
           <h2>{title ?? product.title}</h2>
           <p>{description ?? product.description}</p>
           {l.variants.map((v) => {
-            const value = prices[v.id] ?? (product.baseCurrency === l.currency ? v.basePrice : null);
+            const value = prices[v.id] ?? v.inheritedPrice;
             const mismatch =
               v.override !== null && v.overrideCurrency !== l.currency && prices[v.id] === v.override;
             return (
@@ -471,6 +472,9 @@ function Editor({
               </div>
             );
           })}
+          {l.variants.some(v => prices[v.id] == null && v.inheritedPrice === null) && (
+            <p>To convert catalog prices, save a matching store policy in Pricing and localization, then apply it to existing variants.</p>
+          )}
         </div>
       ) : (
         <>
@@ -517,7 +521,7 @@ function Editor({
           )}
           <div>
             <strong>Variant prices · {l.currency}</strong>
-            <p>Unchecked fields follow the catalog. Set a local price when currencies differ.</p>
+            <p>Unchecked fields use the saved store pricing policy or the catalog price when currencies match.</p>
           </div>
           {l.variants.map((v) => (
             <div className="price-line" key={v.id}>
@@ -536,9 +540,7 @@ function Editor({
                     setPrices({
                       ...prices,
                       [v.id]: e.target.checked
-                        ? l.currency === product.baseCurrency
-                          ? displayPrice(v.basePrice)
-                          : ''
+                        ? v.inheritedPrice !== null ? displayPrice(v.inheritedPrice) : ''
                         : null,
                     })
                   }

@@ -42,6 +42,7 @@ it('identifies manual prices and calculates the saved policy for inherited varia
   expect(result.variants.map(v => [v.price, v.priceSource])).toEqual([
     ['500.000000', 'manual'], ['1596.000000', 'policy'],
   ]);
+  expect(result.variants.map(v => v.inheritedPrice)).toEqual(['1200.000000', '1596.000000']);
   const inherited = preview(product, { ...regional, prices: [{ ...regional.prices[0]!, price: null }] });
   expect(inherited.variants[0]).toMatchObject({ price: '1200.000000', priceSource: 'policy' });
 });
@@ -72,6 +73,7 @@ it('never relabels a monetary amount as a different currency or shows an offline
   const euro = preview(product, { ...listing, store: { ...listing.store, currency: 'EUR' } });
   expect(euro.status).toBe('Needs pricing');
   expect(euro.variants.every((v) => v.price === null)).toBe(true);
+  expect(euro.variants.every((v) => v.inheritedPrice === null)).toBe(true);
   expect(preview(product, { ...listing, store: { ...listing.store, status: 'disconnected' } }).status).toBe(
     'Store offline',
   );

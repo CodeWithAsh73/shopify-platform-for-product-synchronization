@@ -82,16 +82,15 @@ export function preview(product: Product, l: Listing) {
   const variants = product.variants.map((v) => {
     const p = overrides.get(v.id);
     const override = p?.price?.toFixed(6) ?? null;
+    const matchingPolicy = policy && policy.baseCurrency === product.baseCurrency && policy.currency === l.store.currency;
+    const inheritedPrice = matchingPolicy ? calculatePrice(v.price.toFixed(6), policy)
+      : product.baseCurrency === l.store.currency ? v.price.toFixed(6) : null;
     const price =
       override !== null
         ? p?.currency === l.store.currency
           ? override
           : null
-        : policy && policy.baseCurrency === product.baseCurrency && policy.currency === l.store.currency
-          ? calculatePrice(v.price.toFixed(6), policy)
-          : product.baseCurrency === l.store.currency
-          ? v.price.toFixed(6)
-          : null;
+        : inheritedPrice;
     return {
       id: v.id,
       label: v.label,
@@ -100,6 +99,7 @@ export function preview(product: Product, l: Listing) {
       basePrice: v.price.toFixed(6),
       override,
       overrideCurrency: p?.currency ?? null,
+      inheritedPrice,
       price,
       priceSource: price === null ? 'missing' : override !== null ? 'manual'
         : policy && policy.baseCurrency === product.baseCurrency && policy.currency === l.store.currency

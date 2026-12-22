@@ -4,7 +4,7 @@
 
 Create a product in Catalog, add named variants with a SKU and base price, then choose Listings on the product row. Regional listings also opens from the sidebar. Pick one or more connected stores and choose Assign selected. Assignment creates a draft for each destination. Repeating the same assignment leaves existing drafts intact.
 
-Open Edit to override a title, description or individual variant price. Preview changes shows the effective store values before saving. Uncheck an override to resume inheritance. A blank local description and a local price of zero are explicit choices. Disable a draft to pause it without losing its work. Disconnected stores retain their drafts. A store with another currency needs an explicit local price per variant until pricing rules are available.
+Open Edit to override a title, description or individual variant price. Preview changes shows the effective store values before saving, including prices calculated from the listing's saved pricing policy. Uncheck an override to resume inheritance. A blank local description and a local price of zero are explicit choices. Disable a draft to pause it without losing its work. Disconnected stores retain their drafts. For a different currency, save and apply a matching store pricing policy in Pricing and localization or enter a local price per variant.
 
 Owners, admins and managers can edit. Viewers can preview. No operation publishes, registers a webhook or calls Shopify. The Stores simulation and live transport use separate store identities.
 
