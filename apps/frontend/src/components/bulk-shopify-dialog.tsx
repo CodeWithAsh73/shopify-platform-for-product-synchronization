@@ -185,7 +185,7 @@ export function BulkShopifyDialog({ org, productId, revision, title, stores, clo
         </section>
       </>}
       {error && <p className="bulk-error" role="alert">{error}</p>}
-      {statusWarning && <p role="status">{statusWarning}</p>}
+      {statusWarning && <p className="warning" role="status">{statusWarning}</p>}
     </div>
     <footer className="bulk-dialog-footer">
       {!prepared ? <><span>{selected.length} selected</span>

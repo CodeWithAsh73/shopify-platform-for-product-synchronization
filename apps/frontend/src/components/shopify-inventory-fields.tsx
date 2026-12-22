@@ -27,9 +27,10 @@ export function ShopifyInventoryFields({ org, storeId, variants, value, onChange
       onChange={e => onChange(e.target.checked ? { locationId: '', quantities: {} } : null)} />
       Set available quantities in Shopify</label>
     {value && <>
-      <p>Entered quantities replace available stock at the selected location. Inventory tracking will be enabled for these variants.</p>
+      <p className="warning">Entered quantities replace available stock at the selected location. Inventory tracking will be enabled for these variants.</p>
       {locations.isPending ? <p role="status">Loading locations…</p> : locations.isError
-        ? <p role="alert">{locations.error.message} Reconnect the store with inventory and location permissions if needed.</p>
+        ? <p role="alert">{locations.error.message}
+          {/permission|scope|reconnect/i.test(locations.error.message) && ' Required scopes are write_inventory and read_locations.'}</p>
         : <label>Shopify location<select value={value.locationId} disabled={disabled}
           onChange={e => onChange({ ...value, locationId: e.target.value })}>
           <option value="">Choose location</option>
