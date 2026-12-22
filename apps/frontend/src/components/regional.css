@@ -111,6 +111,68 @@
   color: var(--muted);
   line-height: 1.5;
 }
+.review-pagination, .review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.review-pagination {
+  margin: 14px 0;
+}
+.review-table-scroll {
+  overflow-x: auto;
+  border: 1px solid #d6e3e7;
+  border-radius: 10px;
+}
+.review-table {
+  width: 100%;
+  min-width: 740px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.review-table th {
+  background: #f0f5f6;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.review-table th, .review-table td {
+  padding: 12px 14px;
+  vertical-align: top;
+  border-bottom: 1px solid #e0e8eb;
+  overflow-wrap: anywhere;
+}
+.review-table tr:last-child td {
+  border-bottom: 0;
+}
+.review-table td:nth-child(2), .review-table td:nth-child(3) {
+  width: 28%;
+}
+.review-table td p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+.review-table td small {
+  display: block;
+  margin-top: 4px;
+}
+.review-status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #edf1f4;
+  color: #435464;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.review-status[data-state="APPROVED"] { background: #e0f2ef; color: #006f68; }
+.review-status[data-state="PENDING"] { background: #fff1d5; color: #805100; }
+.review-status[data-state="REJECTED"] { background: #fce8e6; color: #a12d25; }
+.review-actions button { padding: 6px 10px; white-space: nowrap; }
+.review-delete { color: #a12d25; border-color: #e9b8b3; }
 @media (max-width: 760px) {
   .regional-store-picker, .regional-steps {
     grid-template-columns: 1fr;

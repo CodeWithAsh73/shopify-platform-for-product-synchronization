@@ -21,6 +21,11 @@ Owners and admins approve candidates in **Content review**. Manual overrides are
 protected. Approval changes the local listing only. Shopify delivery requires a
 separate explicit send. Changing a store market invalidates old regional candidates.
 
+The **Review product copy** table shows original and suggested text, store,
+market and status. Owners and admins can approve or reject pending suggestions
+and delete rejected reviews from the table after confirmation. Deletion hides
+the rejected review while retaining its audit record.
+
 ## Pricing
 
 Choose a store under **Store pricing policy**. Select **Get reference exchange

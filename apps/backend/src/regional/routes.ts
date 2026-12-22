@@ -171,7 +171,7 @@ export function regionalRoutes(
     });
     const candidates = await db.$queryRaw<
       Candidate[]
-    >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale,s.domain AS "storeDomain" FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) AND (${candidateAfter}::uuid IS NULL OR c.id>${candidateAfter}::uuid) ORDER BY c.id ASC LIMIT 101`;
+    >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale,s.domain AS "storeDomain" FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) AND (${candidateAfter}::uuid IS NULL OR c.id>${candidateAfter}::uuid) AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.organization_id=c.organization_id AND a.action='localization.delete.' || c.id::text) ORDER BY c.id ASC LIMIT 101`;
     res.json({
       stores,
       listings: listings.slice(0, 100).map((l) => preview(l.product, l)),
@@ -531,6 +531,27 @@ export function regionalRoutes(
       res.status(201).json({ id: candidateId });
     },
   );
+  // Retain the rejected candidate as an audit record. The deletion marker
+  // removes it from review without requiring table DELETE privileges.
+  r.delete("/candidates/:candidateId", async (req, res) => {
+    const { organizationId: org, role } = res.locals.member as { organizationId: string; role: string };
+    if (!["OWNER", "ADMIN"].includes(role)) return fail(403, "FORBIDDEN", "Deleting reviews requires an owner or admin.");
+    const id = parse(uuid, req.params.candidateId);
+    await db.$transaction(async tx => {
+      const [candidate] = await tx.$queryRaw<{ state: string }[]>`SELECT c.state
+        FROM localization_candidates c
+        JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id
+        JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id
+        WHERE c.organization_id=${org}::uuid AND c.id=${id}::uuid
+          AND (${includeLive} OR s.simulation=${simulation}) FOR UPDATE OF c`;
+      if (!candidate) return fail(404, "NOT_FOUND", "Candidate not found.");
+      if (candidate.state !== "REJECTED") return fail(409, "STATE", "Only rejected reviews can be deleted.");
+      const action = "localization.delete." + id;
+      const existing = await tx.auditLog.findFirst({ where: { organizationId: org, action }, select: { id: true } });
+      if (!existing) await tx.auditLog.create({ data: { organizationId: org, actorId: req.identity!.userId, action } });
+    });
+    res.json({ deleted: true });
+  });
   r.post("/candidates/:candidateId/:decision", async (req, res) => {
     const { organizationId: org, role } = res.locals.member as {
       organizationId: string;

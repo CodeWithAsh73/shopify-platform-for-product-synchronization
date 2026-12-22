@@ -94,6 +94,7 @@ export function Regional({
     [title, setTitle] = useState(""),
     [description, setDescription] = useState("");
   const [message, setMessage] = useState("");
+  const [deleteReviewId, setDeleteReviewId] = useState<string | null>(null);
   const rateLookup = useMutation({
     mutationFn: (id: string) => api<{ rate: string; source: string; observedAt: string }>(base + "/stores/" + id + "/exchange-rate", { method: "POST" }),
     onSuccess: (r, id) => {
@@ -149,6 +150,15 @@ export function Regional({
       setMessage(
         "Request failed. Check the settings and reload if the revision changed.",
       ),
+  });
+  const deleteReview = useMutation({
+    mutationFn: (id: string) => api(base + "/candidates/" + id, { method: "DELETE" }),
+    onSuccess: async () => {
+      setDeleteReviewId(null);
+      setMessage("Rejected review deleted from the list.");
+      await q.refetch();
+    },
+    onError: e => setMessage(e.message),
   });
   const pricePreview = useMutation({
     mutationFn: (path: string) =>
@@ -543,50 +553,36 @@ export function Regional({
           <section className="panel">
             <div className="regional-step-heading"><span className="regional-step">5</span><h2>Review product copy</h2></div>
             <p>Compare original and suggested wording. Approve to update the local listing.</p>
-            <div>
+            <div className="review-pagination">
               <button disabled={!candidateAfter} onClick={() => setCandidatePages(p => p.slice(0, -1))}>Previous reviews</button>
               <button disabled={!q.data?.candidateNext} onClick={() => {
                 if (q.data?.candidateNext) setCandidatePages(p => [...p, q.data!.candidateNext!]);
               }}>Next reviews</button>
             </div>
             {!q.data?.candidates.length && <p>No candidates yet.</p>}
-            {q.data?.candidates.map((c) => (
-              <article key={c.id}>
-                <small>
-                  {listings.find((l) => l.id === c.listingId)?.title ??
-                    "Listing"}{" "}
-                  · source
-                </small>
-                <p>{c.source.title}</p>
-                <p>{c.source.description}</p>
-                <h3>{c.candidate.title}</h3>
-                <p>{c.candidate.description}</p>
-                <small>
-                  {c.storeDomain} · {c.locale} · {c.state}
-                </small>
-                {c.state === "PENDING" &&
-                  ["OWNER", "ADMIN"].includes(org.role) && (
-                    <div className="regional-form">
-                      <button
-                        disabled={mutation.isPending}
-                        onClick={() =>
-                          send("/candidates/" + c.id + "/approve", {})
-                        }
-                      >
-                        Approve
-                      </button>
-                      <button
-                        disabled={mutation.isPending}
-                        onClick={() =>
-                          send("/candidates/" + c.id + "/reject", {})
-                        }
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  )}
-              </article>
-            ))}
+            {!!q.data?.candidates.length && <div className="review-table-scroll" tabIndex={0} role="region" aria-label="Product copy reviews">
+              <table className="review-table">
+                <thead><tr><th>Store / market</th><th>Original copy</th><th>Suggested copy</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>{q.data.candidates.map(c => <tr key={c.id}>
+                  <td><strong>{c.storeDomain ?? "Store"}</strong><small>{c.locale}</small></td>
+                  <td><strong>{c.source.title}</strong><p>{c.source.description}</p></td>
+                  <td><strong>{c.candidate.title}</strong><p>{c.candidate.description}</p></td>
+                  <td><span className="review-status" data-state={c.state}>{c.state.toLowerCase()}</span></td>
+                  <td><div className="review-actions">
+                    {["OWNER", "ADMIN"].includes(org.role) && c.state === "PENDING" && <>
+                      <button className="primary" disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/approve", {})}>Approve</button>
+                      <button disabled={mutation.isPending} onClick={() => send("/candidates/" + c.id + "/reject", {})}>Reject</button>
+                    </>}
+                    {["OWNER", "ADMIN"].includes(org.role) && c.state === "REJECTED" && (deleteReviewId === c.id ? <>
+                      <span>Delete this review?</span>
+                      <button className="review-delete" disabled={deleteReview.isPending} onClick={() => deleteReview.mutate(c.id)}>Confirm delete</button>
+                      <button disabled={deleteReview.isPending} onClick={() => setDeleteReviewId(null)}>Cancel</button>
+                    </> : <button className="review-delete" onClick={() => setDeleteReviewId(c.id)}>Delete</button>)}
+                    {c.state === "APPROVED" && <small>Reviewed</small>}
+                  </div></td>
+                </tr>)}</tbody>
+              </table>
+            </div>}
           </section>
         </div>
       )}
