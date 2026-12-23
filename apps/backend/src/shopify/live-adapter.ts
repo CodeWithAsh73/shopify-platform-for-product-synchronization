@@ -273,7 +273,7 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
     }
     for (const v of d.variants) {
       const matches = beforePublish.variants.nodes.filter(n => n.metafield?.value === v.id);
-      if (matches.length !== 1 || matches[0]?.sku !== v.sku || Number(matches[0]?.price) !== Number(v.price) ||
+      if (matches.length !== 1 || (matches[0]?.sku ?? '') !== v.sku || Number(matches[0]?.price) !== Number(v.price) ||
         !selection(v).every(s => matches[0]?.selectedOptions.some(o => o.name === s.optionName && o.value === s.name)))
         fail(503, 'VERIFY_PENDING', 'Shopify variants need verification.');
     }
@@ -290,7 +290,7 @@ export function liveAdapter(config: ServerConfig, domain: string, token: string)
     for (const v of d.variants) {
       const matches = verified.variants.nodes.filter(n => n.metafield?.value === v.id);
       const n = matches[0];
-      if (matches.length !== 1 || !n || n.sku !== v.sku || Number(n.price) !== Number(v.price))
+      if (matches.length !== 1 || !n || (n.sku ?? '') !== v.sku || Number(n.price) !== Number(v.price))
         fail(503, 'VERIFY_PENDING', 'Shopify variants need verification.');
       map[v.id] = n.id;
     }

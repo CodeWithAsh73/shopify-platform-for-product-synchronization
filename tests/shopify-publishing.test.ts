@@ -118,6 +118,32 @@ it('does not issue a create when a previous attempt has an uncertain outcome', a
     .rejects.toThrow('Review required');
   expect(fetchMock).toHaveBeenCalledOnce();
 });
+it('reconciles an existing draft with a null Shopify SKU without creating a duplicate', async () => {
+  const blankSkuDraft = { ...draft, variants: [{ ...draft.variants[0]!, sku: '' }, draft.variants[1]!] };
+  const product = { id: 'gid://shopify/Product/1', status: 'DRAFT', title: draft.title,
+    metafield: { value: draft.id },
+    options: [{ id: 'gid://shopify/ProductOption/1', name: 'Option',
+      optionValues: draft.variants.map(v => ({ name: v.label })) }],
+    variants: { pageInfo: { hasNextPage: false }, nodes: blankSkuDraft.variants.map((v, i) => ({
+      id: 'gid://shopify/ProductVariant/' + (i + 1), sku: v.sku || null, price: v.price,
+      metafield: { value: v.id }, selectedOptions: [{ name: 'Option', value: v.label }],
+    })) } };
+  const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
+    const { query } = JSON.parse(String(init.body));
+    if (query.includes('productUpdate(')) return reply({ productUpdate: { userErrors: [] } });
+    if (query.includes('productVariantsBulkUpdate(')) return reply({ productVariantsBulkUpdate: { userErrors: [] } });
+    return query.includes('productByIdentifier') ? reply({ productByIdentifier: product }) : reply({ product });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const begin = vi.fn(async () => { throw Error('Must reuse the existing draft'); });
+  const result = await liveAdapter(config, 'example.myshopify.com', 'test-token')
+    .apply(blankSkuDraft, null, null, {}, begin);
+  expect(result.productGid).toBe(product.id);
+  expect(Object.keys(result.variantMap)).toHaveLength(2);
+  expect(begin).not.toHaveBeenCalled();
+  expect(fetchMock.mock.calls.some(([, request]) =>
+    /productSet\(|productVariantsBulkCreate\(/.test(String(request.body)))).toBe(false);
+});
 it('rejects a foreign publication before any mutation', async () => {
   const fetchMock = vi.fn(async (_url: unknown, init: RequestInit) => {
     const { query } = JSON.parse(String(init.body));
