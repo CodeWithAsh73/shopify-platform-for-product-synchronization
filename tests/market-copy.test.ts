@@ -34,7 +34,10 @@ describe('regional product copy', () => {
   it('creates separate pending candidates for configured stores and skips duplicates', async () => {
     const createMany = vi.fn(async () => ({ count: 2 }));
     const tx = { store: { findMany: async () => [{ id: 'us', contentRegion: 'US' }, { id: 'in', contentRegion: 'IN' }] },
-      localizationCandidate: { findMany: async () => [{ listingId: 'old', listingRevision: 1, locale: 'en-US' }], createMany } };
+      localizationCandidate: { findMany: async () => [{
+        listingId: 'old', listingRevision: 1, productRevision: 2, locale: 'en-US', state: 'PENDING',
+        source: { title: 'Mobile phone', description: '256 GB' },
+      }], createMany } };
     const product = { id: 'p', organizationId: 'org', revision: 2, title: 'Mobile phone', description: '256 GB', archivedAt: null };
     const listings = ['us', 'in', 'old'].map(id => ({ id, storeId: id === 'old' ? 'us' : id, desiredRevision: 1, enabled: true }));
     expect(await createMarketCandidates(tx as unknown as Prisma.TransactionClient, product, listings, 'actor')).toBe(2);

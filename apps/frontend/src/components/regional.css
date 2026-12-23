@@ -187,7 +187,14 @@
 .review-status[data-state="PENDING"] { background: #fff1d5; color: #805100; }
 .review-status[data-state="REJECTED"] { background: #fce8e6; color: #a12d25; }
 .review-actions button { padding: 6px 10px; white-space: nowrap; }
-.review-delete { color: #a12d25; border-color: #e9b8b3; }
+.review-status { white-space: nowrap; }
+.review-actions button.review-delete {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid #e9b8b3;
+  border-radius: 8px;
+  color: #a12d25;
+}
 .review-loading, .review-actions button, .review-delete-confirm {
   display: inline-flex;
   align-items: center;
@@ -233,7 +240,14 @@
 .review-delete-dialog h2 { margin: 14px 0 8px; }
 .review-delete-dialog p { color: var(--muted); line-height: 1.5; }
 .review-delete-footer { justify-content: flex-end; margin-top: 20px; }
-.review-delete-confirm {
+.review-delete-footer button {
+  min-height: 42px;
+  padding: 9px 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-weight: 650;
+}
+.review-delete-footer .review-delete-confirm {
   background: #b32d25;
   border-color: #b32d25;
   color: white;

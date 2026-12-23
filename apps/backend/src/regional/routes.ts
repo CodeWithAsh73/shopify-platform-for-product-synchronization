@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Router as ExpressRouter } from "express";
 import { z } from "zod";
-import type { PrismaClient, Prisma } from "@relay/database";
+import { Prisma, type PrismaClient } from "@relay/database";
 import { findMembership } from "../organizations.js";
 import { CatalogError } from "../catalog-error.js";
 import { lock, record, preview } from "../listings.js";
 import { calculatePrice, policySchema, policySnapshot } from "./money.js";
 import { translateWithAI, generateMarketWithAI, aiConfigured } from "./translation.js";
 import { marketRegion, marketLocale, marketCopyVersion, supportsMarketRules } from './market-copy.js';
-import { createMarketCandidates } from './market-candidates.js';
+import { createMarketCandidateBatch, createMarketCandidates } from './market-candidates.js';
 import { referenceRate } from './exchange-rate.js';
 
 const uuid = z.string().uuid(),
@@ -153,7 +153,7 @@ export function regionalRoutes(
     const after =
       req.query.after === undefined ? null : parse(uuid, req.query.after);
     const candidateAfter = req.query.candidateAfter === undefined ? null : parse(uuid, req.query.candidateAfter);
-    const stores = await db.$queryRaw<
+    const storesQuery = db.$queryRaw<
       {
         id: string;
         domain: string;
@@ -163,7 +163,7 @@ export function regionalRoutes(
         policy: unknown;
       }[]
     >`SELECT s.id,s.domain,s.currency,s.content_region AS "contentRegion",p.version,p.policy FROM stores s LEFT JOIN regional_policies p ON p.organization_id=s.organization_id AND p.store_id=s.id WHERE s.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) ORDER BY s.domain LIMIT 100`;
-    const listings = await db.productListing.findMany({
+    const listingsQuery = db.productListing.findMany({
       where: {
         organizationId: org,
         store: storeScope,
@@ -177,9 +177,10 @@ export function regionalRoutes(
       orderBy: { id: "asc" },
       take: 101,
     });
-    const candidates = await db.$queryRaw<
+    const candidatesQuery = db.$queryRaw<
       Candidate[]
     >`SELECT c.id,c.product_revision AS "productRevision",c.listing_revision AS "listingRevision",c.candidate,c.source,c.listing_id AS "listingId",c.state,c.locale,c.provider,c.template_version AS "templateVersion",s.domain AS "storeDomain" FROM localization_candidates c JOIN product_listings l ON l.organization_id=c.organization_id AND l.id=c.listing_id JOIN stores s ON s.organization_id=l.organization_id AND s.id=l.store_id WHERE c.organization_id=${org}::uuid AND (${includeLive} OR s.simulation=${simulation}) AND (${candidateAfter}::uuid IS NULL OR c.id>${candidateAfter}::uuid) AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.organization_id=c.organization_id AND a.action='localization.delete.' || c.id::text) ORDER BY c.id ASC LIMIT 101`;
+    const [stores, listings, candidates] = await Promise.all([storesQuery, listingsQuery, candidatesQuery]);
     res.json({
       stores,
       listings: listings.slice(0, 100).map((l) => preview(l.product, l)),
@@ -216,41 +217,49 @@ export function regionalRoutes(
     if (!region.success) return fail(422, 'REGION_REQUIRED', 'Choose a target region first.');
     if (provider === 'rules' && !supportsMarketRules(region.data)) return fail(422, 'AI_REQUIRED', 'This language requires AI generation or merchant-written copy.');
     if (provider === 'ai' && !aiConfigured()) return fail(503, 'AI_DISABLED', 'AI generation is not configured.');
-    const pageSize = provider === 'ai' ? 1 : 10;
+    const pageSize = provider === 'ai' ? 1 : 50;
     const rows = await db.productListing.findMany({ where: { organizationId: org, storeId: id, enabled: true,
       product: { archivedAt: null }, ...(after ? { id: { gt: after } } : {}) }, orderBy: { id: 'asc' }, take: pageSize + 1,
       select: { id: true, productId: true, desiredRevision: true, product: { select: { revision: true, title: true, description: true } } } });
+    if (provider === 'rules') {
+      const listingIds = rows.slice(0, pageSize).map(row => row.id);
+      const productIds = rows.slice(0, pageSize).map(row => row.productId);
+      const created = listingIds.length ? await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM products WHERE organization_id=${org}::uuid
+          AND id IN (${Prisma.join(productIds.map(productId => Prisma.sql`${productId}::uuid`))}) ORDER BY id FOR UPDATE`;
+        const listings = await tx.productListing.findMany({
+          where: { organizationId: org, storeId: id, id: { in: listingIds }, enabled: true },
+          select: { id: true, storeId: true, desiredRevision: true, enabled: true, product: true },
+        });
+        return createMarketCandidateBatch(tx, org, listings.map(listing => ({ listing, product: listing.product })),
+          req.identity!.userId, region.data);
+      }) : 0;
+      res.json({ created, next: rows.length > pageSize ? rows[pageSize - 1]!.id : null });
+      return;
+    }
     let created = 0;
     for (const row of rows.slice(0, pageSize)) {
-      if (provider === 'ai') {
         const locale = marketLocale(region.data);
-        const existing = await db.localizationCandidate.findFirst({ where: { organizationId: org, listingId: row.id,
-          listingRevision: row.desiredRevision, locale, provider: 'regional-ai', state: 'PENDING' } });
-        if (existing) continue;
         const source = { title: row.product.title, description: row.product.description };
+        const duplicateWhere = { organizationId: org, listingId: row.id, locale, provider: 'regional-ai',
+          templateVersion: 'market-copy-ai-v1', source: { equals: source },
+          OR: [{ state: { not: 'PENDING' } }, { state: 'PENDING',
+            listingRevision: row.desiredRevision, productRevision: row.product.revision }] };
+        const existing = await db.localizationCandidate.findFirst({ where: duplicateWhere, select: { id: true } });
+        if (existing) continue;
         const candidate = await generateMarketWithAI(source, locale);
         await db.$transaction(async tx => {
           const product = await lock(tx, org, row.productId, row.product.revision);
           const l = await tx.productListing.findFirst({ where: { organizationId: org, id: row.id, storeId: id, enabled: true }, include: { store: true } });
           if (!l || l.desiredRevision !== row.desiredRevision || l.store.contentRegion !== region.data)
             return fail(409, 'STALE', 'Listing or market changed. Retry generation.');
-          const duplicate = await tx.localizationCandidate.findFirst({ where: { organizationId: org, listingId: row.id,
-            listingRevision: row.desiredRevision, locale, provider: 'regional-ai', state: 'PENDING' } });
+          const duplicate = await tx.localizationCandidate.findFirst({ where: duplicateWhere, select: { id: true } });
           if (duplicate) return;
           await tx.localizationCandidate.create({ data: { id: randomUUID(), organizationId: org, productId: row.productId,
             listingId: row.id, productRevision: product.revision, listingRevision: l.desiredRevision, locale,
             templateVersion: 'market-copy-ai-v1', provider: 'regional-ai', source, candidate, createdBy: req.identity!.userId } });
           created++;
         });
-        continue;
-      }
-      created += await db.$transaction(async tx => {
-        const [locked] = await tx.$queryRaw<{ revision: number }[]>`SELECT revision FROM products WHERE organization_id=${org}::uuid AND id=${row.productId}::uuid AND archived_at IS NULL FOR UPDATE`;
-        if (!locked) return 0;
-        const product = await tx.product.findFirstOrThrow({ where: { organizationId: org, id: row.productId } });
-        const listing = await tx.productListing.findFirst({ where: { organizationId: org, id: row.id, storeId: id, enabled: true } });
-        return listing ? createMarketCandidates(tx, product, [listing], req.identity!.userId) : 0;
-      });
     }
     res.json({ created, next: rows.length > pageSize ? rows[pageSize - 1]!.id : null });
   });

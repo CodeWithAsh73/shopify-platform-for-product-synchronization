@@ -19,7 +19,7 @@ export function ShopifyInventoryFields({ org, storeId, variants, value, onChange
     queryKey: ['shopify-locations', org, storeId],
     queryFn: () => api<{ locations: { id: string; name: string }[] }>(
       '/organizations/' + org + '/shopify-publishing/stores/' + storeId + '/locations'),
-    enabled: value !== null, retry: false,
+    enabled: value !== null, retry: false, staleTime: 30_000,
   });
   return <fieldset className="shopify-inventory">
     <legend>Shopify inventory</legend>

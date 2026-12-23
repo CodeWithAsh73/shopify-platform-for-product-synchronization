@@ -65,7 +65,7 @@
   cursor: pointer;
 }
 .bulk-store[data-selected='true'] { border-color: var(--teal); background: #f0faf8; }
-.bulk-dialog input[type='checkbox'] {
+.bulk-dialog input:is([type='checkbox'], [type='radio']) {
   appearance: auto;
   accent-color: var(--teal);
   width: 17px;
@@ -99,6 +99,9 @@
 .bulk-dialog-footer > span { margin-right: auto; color: var(--muted); font-size: 13px; }
 .bulk-secondary { border: 1px solid var(--line); border-radius: 9px; padding: 10px 15px; color: var(--ink); font-weight: 600; }
 .bulk-dialog button:disabled { opacity: .6; cursor: not-allowed; }
+.publish-options { border: 0; padding: 0; margin: 0 0 16px; }
+.publish-options legend { padding: 0; font-weight: 650; }
+.publish-options label:has(input:checked) { border-color: var(--teal); background: #f0faf8; }
 @media (max-width: 520px) {
   .bulk-dialog { width: calc(100vw - 20px); max-height: 92dvh; border-radius: 14px; }
   .bulk-dialog-header, .bulk-dialog-body, .bulk-dialog-footer { padding: 15px; }

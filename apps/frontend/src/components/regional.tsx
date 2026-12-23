@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type Organization } from "../lib/auth";
 import { LoaderCircle } from "lucide-react";
 import { ReviewDeleteDialog } from "./review-delete-dialog";
@@ -72,6 +72,7 @@ export function Regional({
   setup: () => void;
 }) {
   const base = "/organizations/" + org?.id + "/regional";
+  const queryClient = useQueryClient();
   const [pages, setPages] = useState<string[]>([]);
   const [candidatePages, setCandidatePages] = useState<string[]>([]);
   const after = pages.at(-1);
@@ -79,6 +80,7 @@ export function Regional({
   const q = useQuery({
     queryKey: ["regional-settings", userId, org?.id, after, candidateAfter],
     enabled: !!org && !!userId,
+    staleTime: 30_000,
     queryFn: () => {
       const params = new URLSearchParams();
       if (after) params.set("after", after);
@@ -138,7 +140,10 @@ export function Regional({
       } while (after);
       return count;
     },
-    onSuccess: async count => { setMessage(count + " regional drafts generated for review."); await q.refetch(); },
+    onSuccess: count => {
+      setMessage(count ? count + " regional drafts generated for review." : "No new product copy to review.");
+      if (count) void q.refetch();
+    },
     onError: async () => { setMessage("Generation stopped. Previously generated drafts are retained; you can retry."); await q.refetch(); },
   });
   const mutation = useMutation({
@@ -158,10 +163,12 @@ export function Regional({
   });
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api(base + "/candidates/" + id, { method: "DELETE" }),
-    onSuccess: async () => {
-      await q.refetch();
+    onSuccess: (_, id) => {
+      queryClient.setQueryData<Data>(["regional-settings", userId, org?.id, after, candidateAfter],
+        old => old ? { ...old, candidates: old.candidates.filter(review => review.id !== id) } : old);
       setDeleteReview(null);
       setMessage("Review deleted from the list.");
+      void queryClient.invalidateQueries({ queryKey: ["regional-settings", userId, org?.id] });
     },
     onError: e => setMessage(e.message),
   });

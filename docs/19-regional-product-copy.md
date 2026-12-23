@@ -31,6 +31,11 @@ and delete approved or rejected reviews from the table after confirmation.
 Deletion hides the review while retaining its audit record. Deleting an approved
 review leaves the applied listing wording unchanged.
 
+Bulk generation skips an existing current draft or reviewed copy for the same
+listing, market, source wording and generation rules. Updating the source
+wording or the generation rules can produce a fresh review. Existing reviews
+stay in the table until they are deleted.
+
 ## Pricing
 
 Choose a store under **Store pricing policy**. Select **Get reference exchange
