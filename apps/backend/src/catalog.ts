@@ -36,6 +36,7 @@ const editProduct = z.object({
   expectedRevision: z.number().int().positive(),
   optionNames: optionNames.optional(),
   variants: z.array(variant.extend({id:uuid.optional(), position: z.number().int().min(1).max(100).optional()})).min(1).max(100).optional(),
+  retireVariantIds: z.array(uuid).max(100).optional(),
 }).strict();
 const archiveProduct = z.object({ expectedRevision: z.number().int().positive() }).strict();
 type ProductWithVariants = Prisma.ProductGetPayload<{ include: { variants: true } }>;
@@ -77,7 +78,7 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
     if (cursor !== undefined && !uuid.safeParse(cursor).success) throw new CatalogError(422, 'INVALID_CURSOR', 'Invalid cursor.');
     const products = await db.product.findMany({
       where: { organizationId: organizationId(req), archivedAt: null, ...(typeof cursor === 'string' ? { id: { gt: cursor } } : {}) },
-      orderBy: { id: 'asc' }, take: 51, include: { variants: {orderBy:[{position:'asc'}, {id:'asc'}]} },
+      orderBy: { id: 'asc' }, take: 51, include: { variants: {where: { retiredLabel: null }, orderBy:[{position:'asc'}, {id:'asc'}]} },
     });
     const page = products.slice(0, 50);
     res.json({ products: page.map(snapshot), nextCursor: products.length > 50 ? page.at(-1)!.id : null });
@@ -89,7 +90,7 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
     validateOptions(input.data.optionNames ?? [], input.data.variants);
     const orgId = organizationId(req);
     const requestHash = createHash('sha256').update(JSON.stringify(input.data)).digest('hex');
-    const existing = async () => db.product.findUnique({ where: { organizationId_createKey: { organizationId: orgId, createKey: key! } }, include: { variants: true } });
+    const existing = async () => db.product.findUnique({ where: { organizationId_createKey: { organizationId: orgId, createKey: key! } }, include: { variants: { where: { retiredLabel: null } } } });
     const replay = (product: ProductWithVariants) => {
       if (product.requestHash !== requestHash) throw new CatalogError(409, 'KEY_CONFLICT', 'This request key was used for different product data.');
       return snapshot(product);
@@ -118,9 +119,9 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
     }
   });
   async function change(orgId: string, productId: string, revision: number, actorId: string,
-    values: { title?: string; description?: string; archivedAt?: Date; optionNames?: string[] | undefined; variants?: z.infer<typeof editProduct>['variants'] }, type: string) {
+    values: { title?: string; description?: string; archivedAt?: Date; optionNames?: string[] | undefined; variants?: z.infer<typeof editProduct>['variants']; retireVariantIds?: string[] | undefined }, type: string) {
     if (!uuid.safeParse(productId).success) throw new CatalogError(404, 'NOT_FOUND', 'Product not found.');
-    const {variants, optionNames: names, ...fields}=values;
+    const {variants, optionNames: names, retireVariantIds, ...fields}=values;
     return db.$transaction(async tx => {
       const current = await tx.product.findFirst({ where: { organizationId: orgId, id: productId } });
       if (!current) throw new CatalogError(404, 'NOT_FOUND', 'Product not found.');
@@ -133,9 +134,9 @@ export function catalogRouter(db: PrismaClient, simulation=true, includeLive=fal
         throw new CatalogError(found ? 409 : 404, found ? 'REVISION_CONFLICT' : 'NOT_FOUND',
           found ? 'Product changed or was archived. Reload before editing.' : 'Product not found.');
       }
-      if (variants || names) await changeVariants(tx, orgId, productId, variants ?? [],
-        names ?? current.optionNames);
-      const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: {orderBy:[{position:'asc'}, {id:'asc'}]} } });
+      if (variants || names || retireVariantIds?.length) await changeVariants(tx, orgId, productId, variants ?? [],
+        names ?? current.optionNames, retireVariantIds);
+      const product = await tx.product.findFirstOrThrow({ where: { organizationId: orgId, id: productId }, include: { variants: {where: { retiredLabel: null }, orderBy:[{position:'asc'}, {id:'asc'}]} } });
       await recordChange(tx, product, actorId, type);
       await propagate(tx,product,actorId);
       return snapshot(product);

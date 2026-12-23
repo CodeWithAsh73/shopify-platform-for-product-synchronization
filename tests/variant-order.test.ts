@@ -37,3 +37,35 @@ it('backfills legacy sizes in natural order and retains row security', async () 
       .toBe(true);
   } finally { await db.close(); }
 }, 30000);
+
+it('retires a variant without deleting its identity or blocking reuse of its label', async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(`CREATE ROLE relay_api;
+      CREATE TABLE product_variants (id uuid PRIMARY KEY, organization_id uuid, product_id uuid, label text,
+        UNIQUE (product_id, label));
+      ALTER TABLE product_variants ENABLE ROW LEVEL SECURITY;
+      INSERT INTO product_variants VALUES ('00000000-0000-0000-0000-000000000003',
+        '00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'Grey');`);
+    const sql = await readFile(new URL('../packages/database/prisma/migrations/20261222150000_variant_retirement/migration.sql', import.meta.url), 'utf8');
+    await db.exec(sql);
+    const tx = {
+      productVariant: {
+        findMany: async () => [{ id: '00000000-0000-0000-0000-000000000003', label: 'Grey',
+          sku: 'GRAY', price: { toFixed: () => '10.000000' }, optionValues: ['Grey'], position: 1 }],
+        createMany: async () => db.exec(`INSERT INTO product_variants (id, organization_id, product_id, label)
+          VALUES (gen_random_uuid(), '00000000-0000-0000-0000-000000000002',
+            '00000000-0000-0000-0000-000000000001', 'Grey')`),
+      },
+      $queryRaw: async () => [],
+      $executeRaw: async (parts: TemplateStringsArray, ...values: string[]) =>
+        (await db.query(parts.reduce((sql, part, index) => sql + (index ? '$' + index : '') + part, ''), values)).affectedRows,
+    };
+    await changeVariants(tx as unknown as Parameters<typeof changeVariants>[0],
+      '00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001',
+      [{ label: 'Grey', sku: 'GRAY-NEW', price: '10.000000', optionValues: ['Grey'], position: 1 }],
+      ['Color'], ['00000000-0000-0000-0000-000000000003']);
+    const rows = await db.query<{ retired_label: string | null }>('SELECT retired_label FROM product_variants ORDER BY retired_label NULLS LAST');
+    expect(rows.rows.map(row => row.retired_label)).toEqual(['Grey', null]);
+  } finally { await db.close(); }
+}, 30000);

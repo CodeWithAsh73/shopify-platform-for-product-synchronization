@@ -8,15 +8,21 @@ price for each row, then save. A default price can be supplied for new rows.
 The editor supports up to three options and 100 combinations. Existing variant
 IDs, prices and SKUs are retained when adding values. When adding a dimension,
 existing variants retain their IDs on the first value of that dimension.
-When replacing a value used by an existing variant, choose its replacement before
-generating. Conflicting combinations are blocked. Existing single-label products
-appear with an Option field and can be edited into named options.
+To remove Grey and add XXL, remove `Grey` from Color, add `XXL` to Size, then
+choose **Generate variants**. Review the removal list, enter prices for new
+variants and confirm the save. Removing an entire option combines equivalent
+rows and keeps the first variant in the current order. Retired variants and
+their regional prices remain in the database for history.
 
 The catalog and listing snapshots retain the option names and values. New Shopify
 drafts use the named options. Updating a Shopify product can add values to its
-existing options and create variants without deleting unknown variants. Changes
-to the number or names of options on an already delivered Shopify product require
-manual review before sending. Sending remains an explicit owner or admin action.
+existing options and create variants. To apply removals or option structure
+changes, send the updated regional listing to Shopify. The backend checks the
+previous delivery and only omits Shopify variants explicitly retired in the
+catalog and matched to their recorded Shopify IDs. If the product contains
+unmanaged variants, option replacement is blocked for review. Shopify removes
+the inventory records associated with deleted variants. Sending remains an
+explicit owner or admin action.
 
 The reviewed migration is `20261219110000_product_options`. It adds empty arrays
 for existing records, preserving their original labels and identities. Browser

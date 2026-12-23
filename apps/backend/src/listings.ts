@@ -197,7 +197,7 @@ export async function lock(tx: Tx, org: string, id: string, rev: number) {
   if (rows[0].revision !== rev) stale();
   return tx.product.findFirstOrThrow({
     where: { organizationId: org, id },
-    include: { variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
+    include: { variants: { where: { retiredLabel: null }, orderBy: [{ position: 'asc' }, { id: 'asc' }] } },
   });
 }
 export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive = false): Router {
@@ -208,7 +208,7 @@ export function listingRoutes(db: PrismaClient, simulation: boolean, includeLive
     const product = await db.product.findFirst({
       where: { organizationId, id: productId, archivedAt: null },
       include: {
-        variants: { orderBy: [{ position: 'asc' }, { id: 'asc' }] },
+        variants: { where: { retiredLabel: null }, orderBy: [{ position: 'asc' }, { id: 'asc' }] },
         listings: { where: { organizationId, ...(includeLive ? {} : { store: { simulation } }) }, include: details },
       },
     });

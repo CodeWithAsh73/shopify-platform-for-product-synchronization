@@ -130,11 +130,12 @@ export function regionalRoutes(
         if (!locked) return false;
         const [currentPolicy] = await tx.$queryRaw<{ version: number }[]>`SELECT version FROM regional_policies WHERE organization_id=${org}::uuid AND store_id=${id}::uuid FOR SHARE`;
         if (currentPolicy?.version !== policy.version) return fail(409, 'POLICY', 'Store pricing changed. Restart the update.');
-        const product = await tx.product.findFirstOrThrow({ where: { organizationId: org, id: row.productId }, include: { variants: true } });
+        const product = await tx.product.findFirstOrThrow({ where: { organizationId: org, id: row.productId }, include: { variants: { where: { retiredLabel: null } } } });
         const listing = await tx.productListing.findFirst({ where: { organizationId: org, id: row.id, storeId: id, enabled: true }, include: details });
         if (!listing || product.baseCurrency !== policy.baseCurrency) return null;
         const overrideCount = input.replaceOverrides ? await tx.listingPrice.updateMany({
-          where: { organizationId: org, productId: row.productId, listingId: row.id, price: { not: null } },
+          where: { organizationId: org, productId: row.productId, listingId: row.id, price: { not: null },
+            variant: { retiredLabel: null } },
           data: { price: null },
         }) : { count: 0 };
         if (!overrideCount.count && policySnapshot(listing.pricingPolicy)?.version === policy.version) return null;
@@ -172,7 +173,7 @@ export function regionalRoutes(
       },
       include: {
         ...details,
-        product: { include: { variants: { orderBy: [{ position: "asc" }, { id: "asc" }] } } },
+        product: { include: { variants: { where: { retiredLabel: null }, orderBy: [{ position: "asc" }, { id: "asc" }] } } },
       },
       orderBy: { id: "asc" },
       take: 101,
@@ -379,7 +380,7 @@ export function regionalRoutes(
           store: storeScope,
           product: { archivedAt: null },
         },
-        include: { ...details, product: { include: { variants: true } } },
+        include: { ...details, product: { include: { variants: { where: { retiredLabel: null } } } } },
       });
       if (!l) return fail(404, "NOT_FOUND", "Listing not found.");
       const [p] = await db.$queryRaw<
@@ -511,7 +512,7 @@ export function regionalRoutes(
       if (input.provider === "ai") {
         const l = await db.productListing.findFirst({
           where: { organizationId: org, productId, id, store: storeScope },
-          include: { ...details, product: { include: { variants: true } } },
+          include: { ...details, product: { include: { variants: { where: { retiredLabel: null } } } } },
         });
         if (!l || l.product.archivedAt)
           return fail(404, "NOT_FOUND", "Listing not found.");

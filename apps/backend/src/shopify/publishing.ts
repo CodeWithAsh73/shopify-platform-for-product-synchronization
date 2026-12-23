@@ -168,13 +168,22 @@ export async function deliverLive(db: PrismaClient, c: ServerConfig, t: Ticket) 
     const map = z.record(z.string(), z.string()).parse(job.variantMap);
     const adapter = liveAdapter(c, store.domain, token);
     const inventory = job.inventoryRequest ? inventoryRequest.parse(job.inventoryRequest) : null;
+    const retired = await db.productVariant.findMany({ where: {
+      organizationId: t.organizationId, productId: l.productId, retiredLabel: { not: null },
+    }, select: { id: true } });
+    const previous = job.productGid && l.appliedRevision > 0
+      ? await db.listingVersion.findFirst({ where: {
+        organizationId: t.organizationId, listingId: t.listingId, revision: l.appliedRevision,
+      }, select: { snapshot: true } }) : null;
+    const previousOptions = z.object({ optionNames: z.array(z.string()).optional() }).safeParse(previous?.snapshot);
+    const previousNames = previousOptions.success ? previousOptions.data.optionNames ?? ['Option'] : undefined;
     if (inventory && !(await adapter.locations()).some(l => l.id === inventory.locationId))
       return await finish('BLOCKED', 'LOCATION_MISMATCH');
     const result = await adapter.apply(snapshot, job.productGid, job.publicationId, map, async () => {
       const started = await db.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING', createStarted: false },
         data: { createStarted: true } });
       if (!started.count) fail(409, 'CREATE_UNCONFIRMED', 'A previous create needs reconciliation.');
-    });
+    }, new Set(retired.map(variant => variant.id)), previousNames);
     if (inventory) {
       // Save the product identity and the exact comparison values before inventory writes.
       const saved = await db.shopifyDelivery.updateMany({ where: { ...fence, state: 'PROCESSING' },

@@ -29,9 +29,16 @@ export async function changeVariants(
   productId: string,
   updates: Input[],
   optionNames: string[] = [],
+  retireVariantIds: string[] = [],
 ) {
   const where = { organizationId, productId };
-  const existing = await tx.productVariant.findMany({ where, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+  const active = await tx.productVariant.findMany({ where: { ...where, retiredLabel: null }, orderBy: [{ position: 'asc' }, { id: 'asc' }] });
+  const retired = new Set(retireVariantIds);
+  if (retired.size !== retireVariantIds.length || retireVariantIds.some(id => !active.some(v => v.id === id)))
+    throw new CatalogError(422, 'INVALID_VARIANT_REMOVAL', 'Select active variants from this product to remove.');
+  const existing = active.filter(v => !retired.has(v.id));
+  if (!existing.length && !updates.length)
+    throw new CatalogError(422, 'INVALID_VARIANTS', 'Keep at least one variant.');
   const known = new Map(existing.map(v => [v.id, v]));
   let nextPosition = Math.max(0, ...existing.map(v => v.position), ...updates.map(v => v.position ?? 0)) + 1;
   const normalized = updates.map(input => {
@@ -58,10 +65,19 @@ export async function changeVariants(
   const changed = mergeVariants(existing, normalized);
   // Free the old names inside this transaction so two labels can trade places.
   const edited = changed.filter((v) => v.id);
-  if (edited.length) {
+  if (edited.length || retired.size) {
     // The caller has checked membership and locked this product. Scope RLS to this transaction.
     await tx.$queryRaw`SELECT set_config('relay.edit_organization', ${organizationId}::uuid::text, true),
       set_config('relay.edit_product', ${productId}::uuid::text, true)`;
+  }
+  if (retired.size) {
+    const count = await tx.$executeRaw`UPDATE product_variants SET retired_label=label, label=gen_random_uuid()::text
+      WHERE organization_id=${organizationId}::uuid AND product_id=${productId}::uuid AND retired_label IS NULL
+      AND id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(retireVariantIds)}::jsonb))`;
+    if (count !== retired.size)
+      throw new CatalogError(409, 'REVISION_CONFLICT', 'Reload the product before editing.');
+  }
+  if (edited.length) {
     const rows = JSON.stringify(edited);
     await tx.$executeRaw`UPDATE product_variants v SET label=gen_random_uuid()::text
       FROM jsonb_to_recordset(${rows}::jsonb) AS m(id uuid,label text)

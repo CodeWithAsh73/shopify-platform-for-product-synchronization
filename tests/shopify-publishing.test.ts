@@ -11,6 +11,45 @@ const draft = { id: randomUUID(), title: 'Test shirt', description: 'Cotton',
 function reply(data: unknown) {
   return new Response(JSON.stringify({ data }), { status: 200 });
 }
+it('replaces retired variants with new options and keeps retained Shopify IDs across retries', async () => {
+  const [black, grey] = draft.variants;
+  const extra = { ...grey!, id: randomUUID(), label: 'XXL', sku: 'XXL' };
+  const next = { ...draft, variants: [black!, extra] };
+  const productId = 'gid://shopify/Product/1';
+  const variantId = (i: number) => 'gid://shopify/ProductVariant/' + i;
+  let updated = false;
+  let unmanaged = true;
+  vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+    const { query, variables } = JSON.parse(String(init.body));
+    if (query.includes('productSet(')) {
+      expect(variables.identifier.id).toBe(productId);
+      expect(variables.input.variants[0].id).toBe(variantId(1));
+      expect(variables.input.variants[1].id).toBeUndefined();
+      expect(JSON.stringify(variables.input)).not.toContain(variantId(2));
+      updated = true;
+      return reply({ productSet: { userErrors: [] } });
+    }
+    if (query.includes('productUpdate(')) return reply({ productUpdate: { userErrors: [] } });
+    if (query.includes('productVariantsBulkUpdate(')) return reply({ productVariantsBulkUpdate: { userErrors: [] } });
+    const variants = updated ? next.variants : draft.variants;
+    return reply({ product: { id: productId, status: 'DRAFT', title: draft.title, metafield: { value: draft.id },
+      options: [{ id: 'gid://shopify/ProductOption/1', name: 'Option', optionValues: variants.map(v => ({ name: v.label })) }],
+      variants: { pageInfo: { hasNextPage: false }, nodes: [...variants.map((v, i) => ({
+        id: variantId(i === 0 ? 1 : updated ? 3 : 2), sku: v.sku, price: v.price,
+        metafield: { value: v.id }, selectedOptions: [{ name: 'Option', value: v.label }],
+      })), ...(unmanaged ? [{ id: variantId(4), sku: 'manual', price: '10', metafield: null,
+        selectedOptions: [{ name: 'Option', value: 'Manual' }] }] : [])] } } });
+  }));
+  const adapter = liveAdapter(config, 'example.myshopify.com', 'test-token');
+  const send = () => adapter.apply(next, productId, null, { [black!.id]: variantId(1), [grey!.id]: variantId(2) },
+    async () => {}, new Set([grey!.id]));
+  await expect(send()).rejects.toMatchObject({ code: 'UNMANAGED_VARIANTS' });
+  expect(updated).toBe(false);
+  unmanaged = false;
+  const expected = { [black!.id]: variantId(1), [extra.id]: variantId(3) };
+  expect((await send()).variantMap).toEqual(expected);
+  expect((await send()).variantMap).toEqual(expected);
+});
 it('reorders Shopify option values and variants to match the catalog', async () => {
   const variants = ['S', 'M', 'L'].map(label => ({ id: randomUUID(), label, sku: label, price: '10.000000' }));
   const ordered = { id: randomUUID(), title: 'Sizes', description: '', optionNames: ['Size'], variants };

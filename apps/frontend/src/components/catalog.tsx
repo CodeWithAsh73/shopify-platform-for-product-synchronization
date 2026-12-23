@@ -14,7 +14,7 @@ export function displayPrice(price: string | undefined) {
   return price?.includes('.') ? price.replace(/0+$/, '').replace(/\.$/, '') : price||'0';
 }
 type Row = {id?:string;label:string;sku:string;price:string;optionValues:string[];position?:number};
-type Save = {product?:Product; title:string;description:string;optionNames:string[];variants:Row[];key:string};
+type Save = {product?:Product; title:string;description:string;optionNames:string[];variants:Row[];key:string; retireVariantIds: string[]};
 export function Catalog({ organization, userId, onSetup,onListings }: { organization: Organization | undefined; userId: string | undefined; onSetup: () => void;onListings:(product:Product)=>void }) {
   const client = useQueryClient();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export function Catalog({ organization, userId, onSetup,onListings }: { organiza
   const save = useMutation({
     mutationFn: async (input: Save) => {
       if (input.product) return api(base + '/' + input.product.id, {
-        method: 'PATCH', body: JSON.stringify({ title: input.title, description: input.description, optionNames:input.optionNames, variants:input.variants, expectedRevision: input.product.revision }),
+        method: 'PATCH', body: JSON.stringify({ title: input.title, description: input.description, optionNames:input.optionNames, variants:input.variants, retireVariantIds: input.retireVariantIds, expectedRevision: input.product.revision }),
       });
       return api(base, { method: 'POST', headers: { 'Idempotency-Key': input.key }, body: JSON.stringify({
         title: input.title, description: input.description, optionNames:input.optionNames, variants:input.variants,
@@ -80,19 +80,14 @@ function ProductForm({ product, currency, pending, error, onSubmit }: {
   const [description, setDescription] = useState(product?.description ?? '');
   const initialNames = product?.optionNames?.length ? product.optionNames : ['Option'];
   const initialRows: Row[] = product?.variants.map(v => ({ ...v, optionValues: v.optionValues?.length ? v.optionValues : [v.label] })) ?? [];
-  const [options, setOptions] = useState<OptionInput[]>(() => product ? initialNames.map((name, i) => ({
-    name, values: [...new Set(initialRows.map(v => v.optionValues[i]).filter((v): v is string => !!v))].join(', '),
-  })) : [{ name: 'Size', values: 'S, M, L' }]);
+  const [options, setOptions] = useState<(OptionInput & { id: string })[]>(() => product ? initialNames.map((name, i) => ({
+    id: String(i), name, values: [...new Set(initialRows.map(v => v.optionValues[i]).filter((v): v is string => !!v))].join(', '),
+  })) : [{ id: 'size', name: 'Size', values: 'S, M, L' }]);
   const [variants,setVariants]=useState<Row[]>(initialRows);
-  const [generated, setGenerated] = useState(product ? JSON.stringify(options) : '');
+  const [generated, setGenerated] = useState(product ? options : []);
   const [optionError, setOptionError] = useState('');
   const [defaultPrice, setDefaultPrice] = useState('');
-  const [replacements, setReplacements] = useState<Record<string, string>>({});
-  const missingValues = options.flatMap((o, i) => {
-    const current = new Set(o.values.split(',').map(v => v.trim()).filter(Boolean));
-    return [...new Set(variants.map(v => v.optionValues[i]).filter((v): v is string => !!v))]
-      .filter(v => !current.has(v)).map(value => ({ index: i, value, key: JSON.stringify([i, value]), choices: [...current] }));
-  });
+  const retired = initialRows.filter(row => !variants.some(variant => variant.id === row.id));
   function edit(i:number,field:'sku'|'price',value:string){
     setVariants(rows=>rows.map((v,n)=>n===i?{...v,[field]:value}:v));
   }
@@ -107,39 +102,33 @@ function ProductForm({ product, currency, pending, error, onSubmit }: {
   function generate() {
     try {
       const { combinations, values: optionChoices } = parseOptions(options);
-      const keys = new Set(combinations.map(c => combinationKey(c.optionValues)));
       const existing = new Map<string, Row>();
       for (const row of variants) {
-        // When adding an option, retain each existing ID on the first new value.
-        const values = row.optionValues.map((value, i) => {
-          if (optionChoices[i]?.includes(value)) return value;
-          const replacement = replacements[JSON.stringify([i, value])];
-          if (!replacement || !optionChoices[i]?.includes(replacement))
-            throw Error('Choose a replacement for each removed value used by a saved variant.');
-          return replacement;
+        const values = options.map((option, i) => {
+          const previous = generated.findIndex(old => old.id === option.id);
+          const choices = optionChoices[i]!;
+          if (previous === -1) return choices[0];
+          const previousValue = row.optionValues[previous];
+          return previousValue && choices.find(value => combinationKey([value]) === combinationKey([previousValue]));
         });
-        for (let i = values.length; i < options.length; i++) {
-          const first = optionChoices[i]?.[0];
-          if (first) values.push(first);
-        }
-        const k = combinationKey(values);
-        if (row.id && (!keys.has(k) || existing.has(k)))
-          throw Error('Keep the values used by existing variants. Add new values to expand the combinations.');
-        if (keys.has(k)) existing.set(k, { ...row, optionValues: values, label: values.join(' / ') });
+        if (!values.every((value): value is string => value !== undefined)) continue;
+        const key = combinationKey(values);
+        if (!existing.has(key)) existing.set(key, { ...row, optionValues: values, label: values.join(' / ') });
       }
       setVariants(combinations.map(c => ({ ...c, sku: '', price: defaultPrice, ...existing.get(combinationKey(c.optionValues)) })));
-      setGenerated(JSON.stringify(options));
-      setReplacements({});
+      setGenerated(options);
       setOptionError('');
     } catch (e) { setOptionError(e instanceof Error ? e.message : 'Check the options.'); }
   }
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (generated !== JSON.stringify(options) || !variants.length) {
+    if (generated !== options || !variants.length) {
       setOptionError('Generate the variants after changing options.');
       return;
     }
+    if (retired.length && !window.confirm(`Remove ${retired.length} saved variants? Sending the updated listing to Shopify also removes the matching managed variants there.`)) return;
     onSubmit({ ...(product ? { product } : {}), title, description, optionNames: parseOptions(options).names,
+      retireVariantIds: retired.flatMap(row => row.id ? [row.id] : []),
       variants: variants.map((v, i) => ({ ...v, ...(product ? { position: i + 1 } : {}) })), key });
   }
   return <><div className="section-kicker">MASTER PRODUCT</div><h2 id="product-title">{product ? 'Edit product' : 'Create product'}</h2>
@@ -147,24 +136,19 @@ function ProductForm({ product, currency, pending, error, onSubmit }: {
       <label>Description<textarea maxLength={10000} value={description} onChange={e => setDescription(e.target.value)}/></label>
       <div className="variant-heading"><strong>Variant options</strong>
         <button className="text-action" type="button" disabled={options.length >= 3 || pending}
-          onClick={() => setOptions([...options, { name: '', values: '' }])}><Plus size={15}/>Add option</button></div>
-      {options.map((o, i) => <fieldset className="variant-row" key={i}>
+          onClick={() => setOptions([...options, { id: crypto.randomUUID(), name: '', values: '' }])}><Plus size={15}/>Add option</button></div>
+      {options.map((o, i) => <fieldset className="variant-row" key={o.id}>
         <label>Option name<input required maxLength={40} placeholder="Color" value={o.name}
           onChange={e => setOptions(options.map((v, n) => n === i ? { ...v, name: e.target.value } : v))}/></label>
         <label>Values (comma separated)<input required placeholder="Red, Black" value={o.values}
           onChange={e => setOptions(options.map((v, n) => n === i ? { ...v, values: e.target.value } : v))}/></label>
-        {!product && options.length > 1 && <button type="button" aria-label={'Remove option '+(i+1)}
+        {options.length > 1 && <button type="button" aria-label={'Remove option '+(i+1)}
           onClick={() => setOptions(options.filter((_, n) => n !== i))}><X size={17}/></button>}
       </fieldset>)}
-      {missingValues.map(m => <label key={m.key}>Replace {options[m.index]?.name} value “{m.value}”
-        <select value={replacements[m.key] ?? ''} onChange={e => setReplacements({ ...replacements, [m.key]: e.target.value })}>
-          <option value="">Choose replacement</option>
-          {m.choices.map(value => <option key={value} value={value}>{value}</option>)}
-        </select></label>)}
       <label>Default price for new variants ({currency})<input inputMode="decimal"
         pattern="[0-9]{1,14}([.][0-9]{1,6})?" value={defaultPrice} onChange={e => setDefaultPrice(e.target.value)}/></label>
       <button className="text-action" type="button" onClick={generate} disabled={pending}>Generate variants</button>
-      {product && <p>Adding an option keeps existing variants on its first value. Previously delivered products may need Shopify option review.</p>}
+      {retired.length > 0 && <p className="warning">Variants to remove on save: {retired.map(row => row.label).join(', ')}.</p>}
       {optionError && <p className="error" role="alert">{optionError}</p>}
       <div className="variant-heading"><strong>Variants · {variants.length}</strong></div>
       <small>Variants are saved and sent to Shopify in this order. Use the arrows to move a variant.</small>
